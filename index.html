@@ -5,21 +5,27 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>수강신청 플랜B</title>
   <meta name="description" content="1순위 과목마다 대안을 미리 정해 두고, 사전수강신청 결과에 따라 본 수강신청 순서와 학점을 바로 확인하는 도구">
-  <link rel="stylesheet" href="style.css">
+  <!-- 글꼴: 인터넷이 없으면 맑은 고딕으로 보인다 -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+  <link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
-  <!-- 공통 머리 [REQ-04][REQ-10] -->
+  <!-- 공통 머리 [REQ-10] -->
   <header class="top">
     <div class="top-row">
-      <h1 class="brand">수강신청 플랜B</h1>
+      <div class="brand-wrap">
+        <span class="logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><rect x="3" y="7" width="13" height="11" rx="2.5"/><path d="M8 7V5.5A2.5 2.5 0 0 1 10.5 3H19a2 2 0 0 1 2 2v8.5a2.5 2.5 0 0 1-2.5 2.5H16"/></svg>
+        </span>
+        <h1 class="brand">수강신청 플랜B</h1>
+        <span class="brand-sub">대체 과목까지 짜 두는 신청 순서표</span>
+      </div>
       <div class="top-tools">
-        <label class="max-field" for="maxIn">최대 학점
-          <input id="maxIn" type="text" inputmode="numeric" autocomplete="off" placeholder="예: 20" aria-describedby="maxErr">
-        </label>
-        <button type="button" id="resetBtn" class="btn btn-ghost">전체 초기화</button>
+        <span class="saved"><span class="live" aria-hidden="true"></span>이 브라우저에 자동 저장</span>
+        <button type="button" id="resetBtn" class="btn btn-ghost btn-sm">
+          <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>전체 초기화</button>
       </div>
     </div>
-    <p id="maxErr" class="err" role="alert" hidden></p>
     <!-- 단계 탭 [ADJ-6] -->
     <nav class="tabs" role="tablist" aria-label="사용 단계"></nav>
   </header>
@@ -27,10 +33,19 @@
   <!-- 저장 불가·복구 안내 [E-09][E-10] -->
   <div id="banner" class="banner" role="status" hidden></div>
 
-  <!-- 요약 띠 [REQ-03][REQ-04][REQ-08] -->
-  <section id="summary" class="summary" aria-label="학점 요약"></section>
+  <div class="layout">
+    <main id="main" tabindex="-1"></main>
 
-  <main id="main" tabindex="-1"></main>
+    <!-- 학점 현황 (모든 단계 공통) [REQ-03][REQ-04][REQ-05][REQ-08] -->
+    <aside class="panel" aria-label="학점 현황">
+      <h2 class="panel-title">학점 현황</h2>
+      <label class="max-field" for="maxIn"><span>최대 학점</span>
+        <input id="maxIn" type="text" inputmode="numeric" autocomplete="off" placeholder="예: 20" aria-describedby="maxErr">
+      </label>
+      <p id="maxErr" class="err" role="alert" hidden></p>
+      <section id="summary" class="summary" aria-live="polite"></section>
+    </aside>
+  </div>
 
   <!-- 저장 안내 [REQ-09] -->
   <footer class="foot">
@@ -40,6 +55,6 @@
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <noscript><p class="banner">이 도구는 자바스크립트가 켜져 있어야 작동합니다.</p></noscript>
-  <script src="app.js"></script>
+  <script src="app.js?v=2"></script>
 </body>
 </html>

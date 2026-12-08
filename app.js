@@ -8,24 +8,52 @@
 const KEY = 'sugang-planb-v1';                       // [REQ-09] 저장 키 (06 설계 6장)
 const BASKET_LIMIT = 15;                             // [REQ-05] 예비수강신청함 최대 15강좌
 const TABS = [
-  ['plan', '① 계획'],
-  ['basket', '② 예비함 점검'],
-  ['pre', '③ 사전 결과'],
-  ['day', '④ 본 수강신청'],
+  ['plan', '계획'],
+  ['basket', '예비함 점검'],
+  ['pre', '사전 결과'],
+  ['day', '본 수강신청'],
 ];
+const TITLE = {                                      // 화면 제목 — [강조]는 밑줄 친 낱말
+  plan: '1순위가 막혀도 [다음 과목]은 정해져 있게',
+  basket: '예비함에 담을 과목 [점검]',
+  pre: '사전수강신청 [결과] 입력',
+  day: '위에서부터 [차례대로] 신청',
+};
 const HINT = {                                       // [ADJ-6] 화면 첫 줄 안내
   plan: '1순위 과목을 넣고, 실패했을 때 대신 신청할 과목을 순서대로 붙이세요.',
   basket: '학교 예비수강신청함에 담을 과목과, 결과에 따라 달라지는 학점을 확인하세요.',
   pre: '사전수강신청 결과를 보고 과목마다 상태를 고르세요.',
   day: '위에서부터 신청하세요. 결과를 누르면 다음에 할 일이 바로 보입니다.',
 };
+const ICON = {                                       // 선 아이콘 (화면 표시용)
+  up: '<path d="M12 19V5M5 12l7-7 7 7"/>',
+  down: '<path d="M12 5v14M19 12l-7 7-7-7"/>',
+  edit: '<path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>',
+  x: '<path d="M18 6 6 18M6 6l12 12"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  alert: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/>',
+  basket: '<path d="m5 11 4-7M19 11l-4-7M2 11h20M3.5 11l1.6 7.4a2 2 0 0 0 2 1.6h9.8a2 2 0 0 0 2-1.6l1.6-7.4"/>',
+};
+const euro = (w) => {                                // 받침에 따라 '으로'/'로'
+  const c = w.charCodeAt(w.length - 1) - 0xac00;
+  return c >= 0 && c % 28 !== 0 && c % 28 !== 8 ? '으로' : '로';
+};
+const josa = (w, a, b) => {                          // 받침 있으면 a, 없으면 b (한글이 아니면 'a(b)')
+  const c = String(w).charCodeAt(String(w).length - 1) - 0xac00;
+  if (!(c >= 0 && c <= 11171)) return `${a}(${b})`;
+  return c % 28 ? a : b;
+};
+const ic = (k) =>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>`;
 const PRE_LABEL = { confirmed: '확정', seats: '남은 자리', open0: '0부터 경쟁', closed: '닫힘' };
 
 /* ───────── 상태 ───────── */
 let S;                         // 저장되는 상태
 let storageOK = true;          // [E-09]
 let startNotice = '';          // [E-10]
-const ui = { errors: {}, editing: null };   // 저장하지 않는 화면 상태
+const ui = { errors: {}, editing: null, addOpen: null };   // 저장하지 않는 화면 상태 (addOpen = 대안 입력을 펼친 칸)
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -210,6 +238,12 @@ function commit(msg) {
   if (msg) toast(msg);
 }
 function setErr(key, msg) { ui.errors[key] = msg; }
+function refocus(key, msg) {                   // 오류가 난 입력칸에 커서를 되돌린다
+  const f = $(`form[data-key="${key}"]`);
+  if (!f) return;
+  const el = msg.startsWith('학점') ? f.elements.ccredits : f.elements.cname;
+  if (el) { el.focus(); el.select(); }
+}
 function clearErr(key) { delete ui.errors[key]; }
 
 function removeIfUnused(cid) {
@@ -230,13 +264,14 @@ const actions = {
       S.courses.push(c);
       S.slots.push({ id: uid('s'), primary: c.id, alts: [] });
       clearErr('addPrimary');
-      commit(`칸 ${S.slots.length}을 만들었습니다.`);
+      commit(`새 칸을 만들었습니다. (칸 ${S.slots.length})`);
       const f = $('#f-addPrimary');
       if (f) f.elements.cname.focus();
     } catch (e) {
       if (!(e instanceof InputError)) throw e;
       setErr('addPrimary', e.message);
       render(['addPrimary', form.elements.cname.value, form.elements.ccredits.value]);
+      refocus('addPrimary', e.message);
     }
   },
 
@@ -259,6 +294,7 @@ const actions = {
       if (!(e instanceof InputError)) throw e;
       setErr(key, e.message);
       render([key, form.elements.cname.value, form.elements.ccredits.value]);
+      refocus(key, e.message);
     }
   },
 
@@ -301,14 +337,14 @@ const actions = {
     if (S.checks[s.id]) S.checks[s.id] = S.checks[s.id].filter((k) => k.course !== cid); // [E-13]
     if (ui.editing && ui.editing.course === cid && ui.editing.slot === s.id) ui.editing = null;
     removeIfUnused(cid);
-    commit(`'${name}'을(를) 칸 ${S.slots.indexOf(s) + 1}에서 뺐습니다.`);
+    commit(`'${name}'${josa(name, '을', '를')} 칸 ${S.slots.indexOf(s) + 1}에서 뺐습니다.`);
   },
 
   // [REQ-01][ADJ-3] 칸 삭제 (확인 필요)
   deleteSlot(btn) {
     const s = slotById(btn.dataset.slot);
     const n = s.alts.length;
-    const ok = window.confirm(`1순위 '${nm(s.primary)}'와(과) 대안 ${n}개가 들어 있는 칸을 삭제할까요?`);
+    const ok = window.confirm(`1순위 '${nm(s.primary)}'${josa(nm(s.primary), '과', '와')} 대안 ${n}개가 들어 있는 칸을 삭제할까요?`);
     if (!ok) return;
     S.slots = S.slots.filter((x) => x.id !== s.id);
     delete S.checks[s.id];
@@ -350,6 +386,7 @@ const actions = {
       if (!(e instanceof InputError)) throw e;
       setErr('edit', e.message);
       render(['edit', form.elements.cname.value, form.elements.ccredits.value]);
+      refocus('edit', e.message);
     }
   },
 
@@ -405,10 +442,18 @@ const actions = {
     commit('마지막 체크를 되돌렸습니다.');
   },
 
+  toggleAdd(btn) {                                   // 칸의 '대안 추가' 입력줄 펼치기/접기
+    ui.addOpen = ui.addOpen === btn.dataset.slot ? null : btn.dataset.slot;
+    render();
+    const f = ui.addOpen && $(`form[data-key="altNew-${ui.addOpen}"]`);
+    if (f) f.elements.cname.focus();
+  },
   goTab(btn) {
     S.lastTab = btn.dataset.tab;
     ui.editing = null;
+    ui.addOpen = null;
     commit();
+    $('#main').scrollTop = 0;
     $('#main').focus({ preventScroll: true });
   },
 };
@@ -450,7 +495,10 @@ function render(keep) {
   renderBanner();
   const tab = S.lastTab;
   const main = $('#main');
-  main.innerHTML = `<p class="hint">${esc(HINT[tab])}</p>` + ({
+  const n = TABS.findIndex(([k]) => k === tab) + 1;
+  const title = esc(TITLE[tab]).replace(/\[(.+?)\]/, '<em>$1</em>');
+  const side = tab === 'plan' ? addSlotForm() : '';   // ① 은 제목 오른쪽에 '새 칸' 입력
+  main.innerHTML = `<div class="hero"><div class="hero-txt"><p class="step-no">STEP 0${n}</p><h2>${title}</h2><p class="hint">${esc(HINT[tab])}</p></div>${side}</div>` + ({
     plan: viewPlan, basket: viewBasket, pre: viewPre, day: viewDay,
   }[tab])();
   // 오류가 난 입력칸은 사용자가 적은 값을 그대로 되살린다
@@ -462,19 +510,31 @@ function render(keep) {
 }
 
 function renderTabs() {
-  $('.tabs').innerHTML = TABS.map(([k, label]) => `<button type="button" class="tab" role="tab" data-act="goTab" data-tab="${k}" aria-selected="${S.lastTab === k}">${label}</button>`).join('');
+  $('.tabs').innerHTML = TABS.map(([k, label], i) => `<button type="button" class="tab" role="tab" data-act="goTab" data-tab="${k}" aria-selected="${S.lastTab === k}"><span class="tab-no">0${i + 1}</span><span class="tab-lbl">${label}</span></button>`).join('<span class="tab-line" aria-hidden="true"></span>');
 }
 
-function renderSummary() {
+function renderSummary() {                            // 오른쪽 '학점 현황'
   const plan = planCredits();
   const max = S.maxCredits;
   const done = confirmedCredits(computeBoard());
-  const over = max != null && plan > max;
+  const { lo, hi } = creditRange();
+  const v = maxVerdict();
+  const nb = basketCourses().length;
+  const nAlt = S.slots.reduce((a, s) => a + s.alts.length, 0);
+  const vIcon = { ok: 'check', caution: 'alert', over: 'alert', info: 'info' }[v.kind];
+  const vText = v.kind === 'ok' ? '최대 학점을 넘지 않습니다' : v.text;
+  const i = TABS.findIndex(([k]) => k === S.lastTab);
+  const next = TABS[i + 1];
   $('#summary').innerHTML = `
-    <span class="${over ? 'over' : ''}">계획 <b class="num">${plan}</b>학점</span>
-    <span>최대 <b class="num">${max == null ? '–' : max}</b>${max == null ? ' (미입력)' : '학점'}</span>
-    <span>확정 <b class="num">${done}</b>학점</span>
-    ${over ? '<span class="chip verdict over" style="margin:0">최대 학점 초과</span>' : ''}`;
+    <div class="stat hl ${v.kind === 'over' ? 'over' : ''}"><span>계획 학점</span><b><span class="num">${plan}</span>학점</b></div>
+    <div class="stat"><span>대안 적용 시</span><b><span class="num">${lo === hi ? lo : `${lo}–${hi}`}</span>학점</b></div>
+    <div class="stat"><span>확정 학점</span><b><span class="num">${done}</span>학점</b></div>
+    <div class="verdict ${v.kind}">${ic(vIcon)}<span>${esc(vText)}</span></div>
+    <div class="facts">
+      <span>${ic('basket')}예비함 <b class="num ${nb > BASKET_LIMIT ? 'over' : ''}">${nb}</b> / ${BASKET_LIMIT}강좌</span>
+      <span>대안 <b class="num">${nAlt}</b>개 준비</span>
+    </div>
+    ${next ? `<button type="button" class="btn btn-next" data-act="goTab" data-tab="${next[0]}">${next[1]}${euro(next[1])} ${ic('arrow')}</button>` : ''}`;
   const mi = $('#maxIn');
   if (document.activeElement !== mi) mi.value = max == null ? '' : max;
 }
@@ -505,73 +565,89 @@ function diffHtml(alt, primary) {
   return d > 0 ? `<span class="diff plus">+${d}</span>` : `<span class="diff minus">−${-d}</span>`;
 }
 
-function courseRow(s, cid, rank, i) {
+function courseRow(s, cid, rank, i) {               // 경로 카드 한 장 (낮은 카드)
   const isEdit = ui.editing && ui.editing.course === cid && ui.editing.slot === s.id;
-  const rankHtml = `<span class="rank ${rank === 1 ? 'r1' : ''}">${rank}순위</span>`;
+  const badge = `<span class="rank ${rank === 1 ? 'r1' : ''}">${rank}순위</span>`;
   if (isEdit) {
     const c = course(cid);
-    return `<div class="c-row editing ${rank === 1 ? 'primary' : ''}">${rankHtml}
-      <form id="f-edit" class="form-row" data-form="saveEdit" data-key="edit" data-course="${cid}">
-        <input class="grow" type="text" name="cname" maxlength="40" value="${esc(c.name)}" aria-label="과목명">
-        <input class="cr" type="text" name="ccredits" inputmode="numeric" value="${c.credits}" aria-label="학점">
-        <button class="btn btn-primary btn-sm">저장</button>
-        <button type="button" class="btn btn-sm" data-act="cancelEdit">취소</button>
+    return `<div class="rc editing ${rank === 1 ? 'primary' : ''}">
+      <form id="f-edit" class="edit-form" data-form="saveEdit" data-key="edit" data-course="${cid}">
+        <div class="form-row">${badge}<input class="grow" type="text" name="cname" maxlength="40" value="${esc(c.name)}" aria-label="과목명"></div>
+        <div class="form-row">
+          <input class="cr" type="text" name="ccredits" inputmode="numeric" value="${c.credits}" aria-label="학점">
+          <button class="btn btn-primary btn-sm">저장</button>
+          <button type="button" class="btn btn-sm" data-act="cancelEdit">취소</button>
+        </div>
         ${errHtml('edit')}
       </form></div>`;
   }
-  const shared = usage(cid).length > 1 ? `<span class="shared">· ${esc(usageText(cid))}</span>` : '';
+  const others = usage(cid).filter((u) => u.slot.id !== s.id).map((u) => `칸 ${u.idx + 1}`);
+  const shared = others.length ? `<span class="shared" title="${esc(usageText(cid))}">${others.join('·')}에도</span>` : '';
   const acts = rank === 1
-    ? `<button type="button" class="btn btn-sm" data-act="edit" data-course="${cid}" data-slot="${s.id}">수정</button>
-       <button type="button" class="btn btn-sm" data-act="deleteSlot" data-slot="${s.id}">칸 삭제</button>`
-    : `<button type="button" class="btn btn-sm" data-act="move" data-dir="up" data-slot="${s.id}" data-i="${i}" ${i === 0 ? 'disabled' : ''} aria-label="순위 올리기">↑</button>
-       <button type="button" class="btn btn-sm" data-act="move" data-dir="down" data-slot="${s.id}" data-i="${i}" ${i === s.alts.length - 1 ? 'disabled' : ''} aria-label="순위 내리기">↓</button>
-       <button type="button" class="btn btn-sm" data-act="edit" data-course="${cid}" data-slot="${s.id}">수정</button>
-       <button type="button" class="btn btn-sm" data-act="removeAlt" data-course="${cid}" data-slot="${s.id}">빼기</button>`;
-  return `<div class="c-row ${rank === 1 ? 'primary' : ''}">${rankHtml}
-    <span class="c-name">${esc(nm(cid))}${shared}</span>
-    <span class="c-cr"><span class="num">${cr(cid)}</span>학점${rank === 1 ? '' : diffHtml(cid, s.primary)}</span>
-    <span class="c-acts">${acts}</span></div>`;
+    ? `<button type="button" class="ib" data-act="edit" data-course="${cid}" data-slot="${s.id}" aria-label="수정" title="수정">${ic('edit')}</button>`
+    : `<button type="button" class="ib" data-act="move" data-dir="up" data-slot="${s.id}" data-i="${i}" ${i === 0 ? 'disabled' : ''} aria-label="순위 올리기" title="순위 올리기">${ic('up')}</button>
+       <button type="button" class="ib" data-act="move" data-dir="down" data-slot="${s.id}" data-i="${i}" ${i === s.alts.length - 1 ? 'disabled' : ''} aria-label="순위 내리기" title="순위 내리기">${ic('down')}</button>
+       <button type="button" class="ib" data-act="edit" data-course="${cid}" data-slot="${s.id}" aria-label="수정" title="수정">${ic('edit')}</button>
+       <button type="button" class="ib del" data-act="removeAlt" data-course="${cid}" data-slot="${s.id}" aria-label="빼기" title="이 칸에서 빼기">${ic('x')}</button>`;
+  return `<div class="rc ${rank === 1 ? 'primary' : ''}">
+    <div class="rc-top">${badge}${shared}</div>
+    <div class="c-name" title="${esc(nm(cid))}">${esc(nm(cid))}</div>
+    <div class="c-cr"><span class="num">${cr(cid)}</span>학점${rank === 1 ? '' : diffHtml(cid, s.primary)}</div>
+    <div class="c-acts">${acts}</div></div>`;
+}
+
+function addSlotForm() {                               // ① 제목 오른쪽 '새 칸' [REQ-01]
+  return `<form id="f-addPrimary" class="add-slot" data-form="addPrimary" data-key="addPrimary" autocomplete="off">
+      <div class="form-row">
+        <input class="grow" type="text" name="cname" maxlength="40" placeholder="새 칸의 1순위 과목명" aria-label="1순위 과목명">
+        <input class="cr" type="text" name="ccredits" inputmode="numeric" placeholder="학점" aria-label="학점">
+        <button class="btn btn-primary">${ic('plus')}칸 추가</button>
+      </div>${errHtml('addPrimary')}
+    </form>`;
 }
 
 /* ① 계획 [REQ-01][REQ-02][REQ-03] */
 function viewPlan() {
-  const add = `<form id="f-addPrimary" class="card" data-form="addPrimary" data-key="addPrimary" autocomplete="off">
-      <h3>1순위 과목 추가</h3>
-      <div class="form-row">
-        <input class="grow" type="text" name="cname" maxlength="40" placeholder="과목명" aria-label="1순위 과목명">
-        <input class="cr" type="text" name="ccredits" inputmode="numeric" placeholder="학점" aria-label="학점">
-        <button class="btn btn-primary">추가</button>
-      </div>${errHtml('addPrimary')}
-    </form>`;
   if (!S.slots.length) {
-    return add + '<p class="muted small">1순위 과목을 추가하면 그 과목의 칸이 생깁니다. 칸 안에 실패했을 때 신청할 대안을 순서대로 붙일 수 있습니다.</p>';
+    return '<div class="card empty"><p>오른쪽 위에 1순위 과목을 넣으면 그 과목의 칸이 생깁니다.<br>칸 안에 실패했을 때 신청할 대안을 순서대로 붙일 수 있습니다.</p></div>';
   }
+  const arrow = `<div class="rc-arrow" aria-hidden="true" title="실패 시 다음 과목">${ic('arrow')}</div>`;
   const slots = S.slots.map((s, idx) => {
     const options = S.courses
       .filter((c) => c.id !== s.primary)
       .map((c) => `<option value="${c.id}">${esc(c.name)} (${c.credits}학점) — ${esc(usageText(c.id))}</option>`).join('');
-    return `<section class="card slot" aria-label="칸 ${idx + 1}">
-      <div class="slot-head"><span class="slot-no">칸 ${idx + 1}</span></div>
-      ${courseRow(s, s.primary, 1)}
-      ${s.alts.map((a, i) => courseRow(s, a, i + 2, i)).join('')}
-      <div class="alt-add">
+    const cards = [courseRow(s, s.primary, 1), ...s.alts.map((a, i) => courseRow(s, a, i + 2, i))];
+    const range = slotCourses(s).map(cr);
+    const lo = Math.min(...range); const hi = Math.max(...range);
+    const open = ui.addOpen === s.id || !!ui.errors['altNew-' + s.id] || !!ui.errors['altOld-' + s.id];
+    return `<section class="slot" aria-label="칸 ${idx + 1}">
+      <div class="slot-side">
+        <span class="slot-no">칸 ${String(idx + 1).padStart(2, '0')}</span>
+        <span class="slot-meta"><span class="num">${lo === hi ? lo : `${lo}–${hi}`}</span>학점</span>
+        <button type="button" class="link-del" data-act="deleteSlot" data-slot="${s.id}">칸 삭제</button>
+      </div>
+      <div class="route">${cards.join(arrow)}
+        <button type="button" class="add-card" data-act="toggleAdd" data-slot="${s.id}" aria-expanded="${open}">${ic('plus')}<span>대안</span></button>
+      </div>
+      ${open ? `<div class="alt-forms">
         <form class="form-row" data-form="addAltNew" data-key="altNew-${s.id}" data-slot="${s.id}" autocomplete="off">
-          <span class="lbl">대안 (새 과목)</span>
-          <input class="grow" type="text" name="cname" maxlength="40" placeholder="과목명" aria-label="대안 과목명">
+          <span class="lbl">새 과목</span>
+          <input class="grow" type="text" name="cname" maxlength="40" placeholder="대안 과목명" aria-label="대안 과목명">
           <input class="cr" type="text" name="ccredits" inputmode="numeric" placeholder="학점" aria-label="대안 학점">
-          <button class="btn">대안 추가</button>
+          <button class="btn btn-sm">추가</button>
           ${errHtml('altNew-' + s.id)}
         </form>
         ${options ? `<form class="form-row" data-form="addAltExisting" data-slot="${s.id}">
-          <span class="lbl">대안 (기존 과목)</span>
-          <select class="grow" name="course" aria-label="기존 과목 고르기"><option value="">기존 과목 고르기</option>${options}</select>
-          <button class="btn">대안 추가</button>
+          <span class="lbl">이미 넣은 과목</span>
+          <select class="grow" name="course" aria-label="기존 과목 고르기"><option value="">고르기</option>${options}</select>
+          <button class="btn btn-sm">추가</button>
           ${errHtml('altOld-' + s.id)}
         </form>` : ''}
-      </div>
+        <button type="button" class="btn btn-ghost btn-sm" data-act="toggleAdd" data-slot="${s.id}">닫기</button>
+      </div>` : ''}
     </section>`;
   }).join('');
-  return add + slots;
+  return `<div class="slots">${slots}</div>`;
 }
 
 /* ② 예비함 점검 [REQ-03][REQ-04][REQ-05] */
@@ -605,15 +681,13 @@ function viewPre() {
   const rows = basketCourses().map((cid) => {
     const p = S.pre[cid];
     const st = p ? p.status : null;
-    const radio = (val) => `<label><input type="radio" name="pre-${cid}" value="${val}" data-act="setPre" data-course="${cid}" ${st === val ? 'checked' : ''}>${PRE_LABEL[val]}</label>`;
+    const radio = (val) => `<label class="opt-${val}"><input type="radio" name="pre-${cid}" value="${val}" data-act="setPre" data-course="${cid}" ${st === val ? 'checked' : ''}>${PRE_LABEL[val]}</label>`;
     return `<div class="pre-row">
       <div><b>${esc(nm(cid))}</b> <span class="muted">(${cr(cid)}학점)</span><div class="muted small">${esc(usageText(cid))}</div></div>
       <div class="pre-opts" role="radiogroup" aria-label="${esc(nm(cid))} 사전 결과">
-        ${radio('confirmed')}
-        ${radio('seats')}<input type="text" inputmode="numeric" data-act="setSeats" data-course="${cid}" value="${st === 'seats' && p.seats ? p.seats : ''}" ${st === 'seats' ? '' : 'disabled'} aria-label="남은 자리 수" placeholder="수">
-        ${radio('open0')}
-        ${radio('closed')}
-        <button type="button" class="btn btn-sm btn-ghost" data-act="clearPre" data-course="${cid}" ${st ? '' : 'disabled'}>선택 지우기</button>
+        <span class="seg">${radio('confirmed')}${radio('seats')}${radio('open0')}${radio('closed')}</span>
+        <input class="seats" type="text" inputmode="numeric" data-act="setSeats" data-course="${cid}" value="${st === 'seats' && p.seats ? p.seats : ''}" ${st === 'seats' ? '' : 'disabled'} aria-label="남은 자리 수" placeholder="자리">
+        <button type="button" class="btn btn-sm btn-ghost" data-act="clearPre" data-course="${cid}" ${st ? '' : 'disabled'}>지우기</button>
       </div>
       ${errHtml('seats-' + cid)}
     </div>`;
@@ -625,41 +699,52 @@ function viewPre() {
 function viewDay() {
   if (!S.slots.length) return emptyView();
   const board = computeBoard();
-  const done = confirmedCredits(board);
   const SKIP = { taken: '다른 칸에서 확정·성공, 건너뜀', closed: '닫힘, 건너뜀', failed: '실패' };
   const cards = board.map((b) => {
-    const title = `<span class="b-title">칸 ${b.idx + 1} · 1순위 <b>${esc(nm(b.slot.primary))}</b></span>`;
-    const undo = b.canUndo ? `<div class="b-foot"><button type="button" class="btn btn-sm btn-ghost" data-act="undo" data-slot="${b.slot.id}">되돌리기</button></div>` : '';
+    const side = (tag) => `<div class="b-side"><span class="slot-no">칸 ${String(b.idx + 1).padStart(2, '0')}</span>${tag}</div>`;
+    const undo = b.canUndo ? `<button type="button" class="btn btn-sm btn-ghost b-undo" data-act="undo" data-slot="${b.slot.id}">되돌리기</button>` : '<span></span>';
+    const from = `<span class="b-from">1순위 ${esc(nm(b.slot.primary))}</span>`;
     if (b.state === 'pre') {
-      return `<section class="card"><div class="b-head">${title}<span class="tag done">확정</span></div>
-        <div class="result-line"><b>${esc(nm(b.course))}</b> (${b.credits}학점) · 사전수강신청에서 확정</div></section>`;
+      return `<section class="brow is-done" aria-label="칸 ${b.idx + 1}">${side('<span class="tag done">확정</span>')}
+        <div class="result-line"><b>${esc(nm(b.course))}</b> ${b.credits}학점 · 사전수강신청에서 확정 ${b.course === b.slot.primary ? '' : from}</div><span></span></section>`;
     }
     if (b.state === 'success') {
       const d = b.credits - cr(b.slot.primary);
       const dTxt = b.course === b.slot.primary || d === 0 ? '' : ` <span class="muted small">(1순위 대비 ${d > 0 ? '+' + d : '−' + -d}학점)</span>`;
-      return `<section class="card"><div class="b-head">${title}<span class="tag done">성공</span></div>
-        <div class="result-line"><b>${esc(nm(b.course))}</b> (${b.credits}학점) 신청 성공${dTxt}</div>${undo}</section>`;
+      return `<section class="brow is-done" aria-label="칸 ${b.idx + 1}">${side('<span class="tag done">성공</span>')}
+        <div class="result-line"><b>${esc(nm(b.course))}</b> ${b.credits}학점 신청 성공${dTxt} ${b.course === b.slot.primary ? '' : from}</div>${undo}</section>`;
     }
     const seq = `<ol class="seq">${b.items.map((x) => {
       const isNow = b.cur && x.c === b.cur.c;
       const cls = isNow ? 'is-now' : x.skip === 'failed' ? 'is-fail' : x.skip ? 'is-skip' : '';
       const st = isNow ? '지금 신청' : x.skip ? SKIP[x.skip] : '대기';
-      return `<li class="${cls}"><span class="r">${x.rank}순위</span><span class="nm">${esc(nm(x.c))} (${cr(x.c)})</span><span class="st">· ${st}${!x.skip ? ' · ' + esc(preInfo(x.c)) : ''}</span></li>`;
+      return `<li class="${cls}"><span class="r">${x.rank}순위</span><span class="nm">${esc(nm(x.c))} (${cr(x.c)})</span><span class="st">${st}${!x.skip && !isNow ? ' · ' + esc(preInfo(x.c)) : ''}</span></li>`;
     }).join('')}</ol>`;
     if (b.state === 'none') {
       const why = b.triedAny ? '신청한 과목이 모두 실패했습니다.' : '신청할 수 있는 과목이 없습니다. (모두 닫힘이거나 다른 칸에서 사용)';
-      return `<section class="card"><div class="b-head">${title}<span class="tag none">남은 대안 없음</span></div>
-        <div class="result-line">${why} <span class="loss">−${b.loss}학점</span></div>${seq}${undo}</section>`;
+      return `<section class="brow is-none" aria-label="칸 ${b.idx + 1}">${side('<span class="tag none">대안 없음</span>')}
+        <div><div class="result-line">${why} <span class="loss">−${b.loss}학점</span></div>${seq}</div>${undo}</section>`;
     }
-    return `<section class="card"><div class="b-head">${title}<span class="tag active">신청 중</span></div>
-      <div class="now"><span class="what">지금 신청: <b>${esc(nm(b.cur.c))}</b> (${cr(b.cur.c)}학점) · ${esc(preInfo(b.cur.c))}</span>
-        <span class="acts">
-          <button type="button" class="btn btn-ok" data-act="check" data-result="success" data-slot="${b.slot.id}" data-course="${b.cur.c}">성공</button>
-          <button type="button" class="btn btn-fail" data-act="check" data-result="fail" data-slot="${b.slot.id}" data-course="${b.cur.c}">실패</button>
-        </span></div>${seq}${undo}</section>`;
+    return `<section class="brow is-active" aria-label="칸 ${b.idx + 1}">${side('<span class="tag active">신청 중</span>')}
+      <div>
+        <div class="now"><span class="what"><span class="now-lbl">지금 신청</span><b>${esc(nm(b.cur.c))}</b> ${cr(b.cur.c)}학점 · ${esc(preInfo(b.cur.c))}</span>
+          <span class="acts">
+            <button type="button" class="btn btn-ok" data-act="check" data-result="success" data-slot="${b.slot.id}" data-course="${b.cur.c}">${ic('check')}성공</button>
+            <button type="button" class="btn btn-fail" data-act="check" data-result="fail" data-slot="${b.slot.id}" data-course="${b.cur.c}">${ic('x')}실패</button>
+          </span></div>${seq}
+      </div>${undo}</section>`;
   }).join('');
-  return `<div class="day-total"><span>확정 <b class="num">${done}</b>학점</span><span>계획 <b class="num">${planCredits()}</b>학점</span><span>최대 <b class="num">${S.maxCredits == null ? '–' : S.maxCredits}</b>${S.maxCredits == null ? ' (미입력)' : '학점'}</span></div>
-    <div class="board">${cards}</div>`;
+  const prog = board.map((b) => `<i class="p-${b.state}" title="칸 ${b.idx + 1}"></i>`).join('');
+  const finished = board.every((b) => b.state !== 'active');
+  let endLine = '';
+  if (finished) {                                     // 설계 3장 흐름의 '최종 확정 학점 확인'
+    const got = confirmedCredits(board);
+    const gap = got - planCredits();
+    endLine = `<div class="day-end" role="status">${ic('check')}<span>모든 칸이 끝났습니다. 최종 확정 <b class="num">${got}</b>학점
+      <span class="muted">(계획 ${planCredits()}학점 대비 ${gap === 0 ? '±0' : gap > 0 ? '+' + gap : '−' + -gap})</span></span></div>`;
+  }
+  return `<div class="prog" aria-hidden="true">${prog}</div>
+    ${endLine}<div class="board">${cards}</div>`;
 }
 
 /* ───────── 알림 ───────── */
