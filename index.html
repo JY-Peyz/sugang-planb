@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>수강신청 플랜B</title>
+  <meta name="description" content="1순위 과목마다 대안을 미리 정해 두고, 사전수강신청 결과에 따라 본 수강신청 순서와 학점을 바로 확인하는 도구">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- 공통 머리 [REQ-04][REQ-10] -->
+  <header class="top">
+    <div class="top-row">
+      <h1 class="brand">수강신청 플랜B</h1>
+      <div class="top-tools">
+        <label class="max-field" for="maxIn">최대 학점
+          <input id="maxIn" type="text" inputmode="numeric" autocomplete="off" placeholder="예: 20" aria-describedby="maxErr">
+        </label>
+        <button type="button" id="resetBtn" class="btn btn-ghost">전체 초기화</button>
+      </div>
+    </div>
+    <p id="maxErr" class="err" role="alert" hidden></p>
+    <!-- 단계 탭 [ADJ-6] -->
+    <nav class="tabs" role="tablist" aria-label="사용 단계"></nav>
+  </header>
+
+  <!-- 저장 불가·복구 안내 [E-09][E-10] -->
+  <div id="banner" class="banner" role="status" hidden></div>
+
+  <!-- 요약 띠 [REQ-03][REQ-04][REQ-08] -->
+  <section id="summary" class="summary" aria-label="학점 요약"></section>
+
+  <main id="main" tabindex="-1"></main>
+
+  <!-- 저장 안내 [REQ-09] -->
+  <footer class="foot">
+    입력 내용은 <strong>이 브라우저에 자동 저장</strong>됩니다. 다른 기기나 다른 브라우저에서는 보이지 않습니다.
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <noscript><p class="banner">이 도구는 자바스크립트가 켜져 있어야 작동합니다.</p></noscript>
+  <script src="app.js"></script>
+</body>
+</html>
