@@ -787,12 +787,15 @@ function render(keep) {
   const n = TABS.findIndex(([k]) => k === tab) + 1;
   const title = esc(TITLE[tab]).replace(/\[(.+?)\]/, '<em>$1</em>');
   const side = tab === 'plan' && !LAY2 ? addSlotForm() : '';   // ① 은 제목 오른쪽에 '새 칸' 입력 (LAY2 는 본문 첫 줄)
+  const INNER = ['.board', '.bk-left > .card:last-child'];   // 카드 안에서 넘기는 목록은 다시 그려도 넘긴 자리 유지 (LAY2)
+  const keepScroll = motion.lastTab === tab ? INNER.map((q) => { const el = main.querySelector(q); return el ? el.scrollTop : 0; }) : null;
   const heroHtml = `<div class="hero"><div class="hero-txt"><p class="step-no">STEP 0${n}</p><h2>${title}</h2><p class="hint">${esc(HINT[tab])}</p></div>${side}</div>`;
   const body = (tab === 'plan' && LAY2 ? `<div class="add-bar"><p class="ab-l"><b>새 칸 만들기</b><span>1순위 과목 입력</span></p>${addSlotForm()}</div>` : '') + ({ plan: viewPlan, basket: viewBasket, pre: viewPre, day: viewDay }[tab])();
   if (LAY2) {                                         // 제목은 본문 스크롤 밖에 두고, 첫 카드와 학점 현황의 위 끝을 맞춘다
     let hb = $('#heroBox');
     if (!hb) { hb = document.createElement('div'); hb.id = 'heroBox'; main.parentNode.insertBefore(hb, main); }
     hb.innerHTML = heroHtml; main.innerHTML = body;
+    if (keepScroll) INNER.forEach((q, i) => { const el = main.querySelector(q); if (el) el.scrollTop = keepScroll[i]; });
   } else main.innerHTML = heroHtml + body;
   if (motion.lastTab !== null) {                     // 처음 그릴 때는 움직이지 않는다
     if (before) flipPlay(before); else anim(main, [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], 260);
@@ -1153,7 +1156,7 @@ function viewPre() {
   const rows = basketCourses().map((cid) => {
     const p = S.pre[cid];
     const st = p ? p.status : null;
-    const radio = (val) => `<label class="opt-${val}"><input type="radio" name="pre-${cid}" value="${val}" data-act="setPre" data-course="${cid}" ${st === val ? 'checked' : ''}>${PRE_LABEL[val]}</label>`;
+    const radio = (val) => `<label class="opt-${val}"><input type="radio" name="pre-${cid}" value="${val}" data-act="setPre" data-course="${cid}" ${st === val ? 'checked' : ''}>${LAY2 ? '<i class="dot" aria-hidden="true"></i>' : ''}${PRE_LABEL[val]}</label>`;
     return `<div class="pre-row">
       <div><b>${esc(nm(cid))}</b> <span class="muted">(${cr(cid)}학점)</span><div class="muted small">${esc(usageText(cid))}</div></div>
       <div class="pre-opts" role="radiogroup" aria-label="${esc(nm(cid))} 사전 결과">
@@ -1168,6 +1171,8 @@ function viewPre() {
 }
 
 /* ④ 본 수강신청 [REQ-07][REQ-08][REQ-12][REQ-13] */
+const PG_FULL = 5;                                   // 칸이 이보다 많으면 막대 아래에 번호만 (색 뜻은 범례로)
+const progMemo = {};                                // 칸별 지난 상태 (막대 차오름 연출용)
 function viewDay() {
   if (!S.slots.length) return emptyView();
   const board = computeBoard();
@@ -1213,8 +1218,14 @@ function viewDay() {
   }).join('');
   const PST = { pre: '사전 확정', success: '성공', active: '신청할 차례', none: '대안 없음' };
   const prog = LAY2
-    ? `<p class="pg-t"><b>진행 상황</b><span>${board.length}칸 중 <b class="num">${board.filter((b) => b.state !== 'active').length}</b>칸 끝 · 칸마다 색이 결과를 보여 줍니다</span></p><ol>${board.map((b) => `<li class="pg-${b.state}"><i class="p-${b.state}"></i><span>칸 ${String(b.idx + 1).padStart(2, '0')} <b>${PST[b.state]}</b></span></li>`).join('')}</ol>`
+    ? `<p class="pg-t"><b>진행 상황</b><span>${board.length}칸 중 <b class="num">${board.filter((b) => b.state !== 'active').length}</b>칸 끝 · 결과를 누르면 그 칸 막대가 색으로 채워집니다</span>${board.length > PG_FULL ? '<span class="pg-key"><i class="k-ok"></i>확정·성공 <i class="k-now"></i>신청할 차례 <i class="k-none"></i>대안 없음</span>' : ''}</p><ol${board.length > PG_FULL ? ` class="many" style="--pg-cols:${board.length <= 15 ? board.length : Math.ceil(board.length / 2)}"` : ''}>${board.map((b) => {
+      const was = progMemo[b.slot.id];                 // 결과가 바뀐 칸만 막대가 차오른다
+      const chg = was && was !== b.state ? ' chg' : '';
+      const no = String(b.idx + 1).padStart(2, '0');
+      return `<li class="pg-${b.state}${chg}" title="칸 ${no} · ${PST[b.state]}"><i class="p-${b.state}"></i><span>${board.length > PG_FULL ? no : `칸 ${no} <b>${PST[b.state]}</b>`}</span></li>`;
+    }).join('')}</ol>`
     : board.map((b) => `<i class="p-${b.state}" title="칸 ${b.idx + 1}"></i>`).join('');
+  board.forEach((b) => { progMemo[b.slot.id] = b.state; });
   const finished = board.every((b) => b.state !== 'active');
   let endLine = '';
   if (finished) {                                     // 설계 3장 흐름의 '최종 확정 학점 확인'

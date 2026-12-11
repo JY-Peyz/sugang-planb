@@ -680,7 +680,7 @@ html.lay2 .lg.prim { background: var(--green-soft); border: 1.5px solid var(--gr
   html.lay2 .summary { flex: 1; display: flex; flex-direction: column; }
   html.lay2 .summary .btn-next { margin-top: auto; }
   html.lay2 .summary .facts { margin-bottom: 14px; }
-  html.lay2 .day-wrap { min-height: 100%; }
+
   html.lay2 .day-wrap .tt-card .tt { max-height: none; }
 }
 html.lay2 .add-bar { background: var(--card); border: 1.5px solid var(--line-2); border-radius: 14px; padding: 10px 12px; margin-bottom: 10px; box-shadow: var(--lift); }
@@ -691,3 +691,57 @@ html.lay2 .add-bar .ab-l b { font-size: 13px; color: var(--orange); font-weight:
 html.lay2 .add-bar .add-slot { flex: 1 1 auto; }
 @media (max-width: 560px) { html.lay2 .add-bar { flex-direction: column; align-items: stretch; gap: 6px; } html.lay2 .add-bar .ab-l { width: auto; display: flex; gap: 8px; } }
 @media (min-width: 981px) and (min-height: 600px) { html.lay2 .panel { margin-bottom: 12px; } }   /* 본문 아래 여백(12px)과 같은 선에서 끝나게 */
+
+/* ── 12-11 추가 조정 ── */
+/* ③ 네 가지 결과를 따로 떨어진 단추로 · 앞의 점 색이 뜻(초록 확정, 주황 경쟁, 회색 닫힘) */
+html.lay2 .seg { background: transparent; padding: 0; gap: 6px; }
+html.lay2 .seg label { gap: 6px; padding: 6px 12px; border: 1.5px solid var(--line-2); background: #fff; border-radius: 9px; }
+html.lay2 .seg label:hover { border-color: var(--ink-3); }
+html.lay2 .seg .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+html.lay2 .seg .opt-confirmed .dot { background: var(--green); }
+html.lay2 .seg .opt-seats .dot, html.lay2 .seg .opt-open0 .dot { background: var(--orange); }
+html.lay2 .seg .opt-closed .dot { background: var(--ink-3); }
+html.lay2 .seg label:has(input:checked) { box-shadow: none; }
+html.lay2 .seg .opt-confirmed:has(input:checked) { border-color: var(--green); }
+html.lay2 .seg .opt-closed:has(input:checked) { border-color: var(--ink-2); }
+html.lay2 .seg .opt-seats:has(input:checked), html.lay2 .seg .opt-open0:has(input:checked) { border-color: var(--orange); }
+html.lay2 .seg label:has(input:checked) .dot { background: currentColor; }
+@media (max-width: 560px) { html.lay2 .seg { flex-wrap: wrap; } html.lay2 .seg label { padding: 6px 9px; } }
+
+/* ④ 진행 막대: 색이 실제로 보이게(앞 규칙이 덮던 것 고침) + 결과가 바뀐 칸은 왼쪽부터 차오름 */
+html.lay2 .prog2 li i { position: relative; overflow: hidden; height: 8px; }
+html.lay2 .prog2 li i::after { content: ''; position: absolute; inset: 0; border-radius: inherit; transform-origin: left center; }
+html.lay2 .prog2 li i.p-pre::after, html.lay2 .prog2 li i.p-success::after { background: var(--green); }
+html.lay2 .prog2 li i.p-active::after { background: var(--orange); }
+html.lay2 .prog2 li i.p-none::after { background: var(--warn); }
+html.lay2 .prog2 li.chg i::after { animation: pg-fill .75s cubic-bezier(.3, .8, .3, 1); }
+html.lay2 .prog2 li.chg b { animation: pg-pop .5s ease .35s both; }
+@keyframes pg-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes pg-pop { 0% { opacity: 0; transform: translateY(3px); } 100% { opacity: 1; transform: none; } }
+html.lay2 .prog2 li b { display: inline-block; }
+
+/* ④ "1순위 ○○ (01 김교수)"가 중간에서 끊기지 않게 */
+html.lay2 .b-from { display: inline-block; white-space: nowrap; }
+html.lay2 .prog2 li i.p-active::after { right: 66%; }   /* 신청할 차례 = 1/3만 주황, 끝나면 끝까지 채워짐 */
+/* 칸이 많을 때(6칸 이상): 막대 아래 번호만, 색 뜻은 제목 줄 범례 · 폭이 모자라면 다음 줄 */
+html.lay2 .prog2 .pg-t { flex-wrap: wrap; }
+html.lay2 .prog2 .pg-key { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; color: var(--ink-2); }
+html.lay2 .prog2 .pg-key i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; margin-left: 6px; }
+html.lay2 .prog2 .pg-key .k-ok { background: var(--green); }
+html.lay2 .prog2 .pg-key .k-now { background: var(--orange); }
+html.lay2 .prog2 .pg-key .k-none { background: var(--warn); }
+html.lay2 .prog2 ol.many { grid-auto-flow: row; grid-template-columns: repeat(var(--pg-cols, 10), minmax(0, 1fr)); gap: 6px 4px; }
+html.lay2 .prog2 ol.many li { gap: 3px; text-align: center; font-size: 11px; font-variant-numeric: tabular-nums; }
+html.lay2 .prog2 ol.many li span { font-weight: 700; }
+html.lay2 .prog2 ol.many .pg-pre span, html.lay2 .prog2 ol.many .pg-success span { color: var(--green); }
+html.lay2 .prog2 ol.many .pg-active span { color: var(--caution); }
+html.lay2 .prog2 ol.many .pg-none span { color: var(--warn); }
+html.lay2 .prog2 ol.many li.chg span { animation: pg-pop .5s ease .35s both; }
+
+/* ④ 도 한 화면 (두 열일 때만): 칸이 많으면 칸 목록만 넘기고, 진행 상황·시간표는 제자리 */
+@media (min-width: 1181px) and (min-height: 600px) {
+  html.lay2 .day-wrap { height: 100%; min-height: 470px; }
+  html.lay2 .day-main { display: flex; flex-direction: column; min-height: 0; }
+  html.lay2 .day-main > .prog2, html.lay2 .day-main > .day-end { flex: none; }
+  html.lay2 .day-main > .board { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 2px 6px 6px 2px; margin: -2px -6px 0 -2px; }
+}
