@@ -539,3 +539,13 @@ form[data-form] { position: relative; }
   .alt-forms form[data-form="addAltNew"] .tm-wrap { grid-column: 1; }
   .alt-forms form[data-form="addAltNew"] .btn { grid-column: 2; }
 }
+/* ② 두 열 배치 (12-11): 겹침 점검 왼쪽의 빈 곳을 없앤다 — 왼쪽 학점·겹침·예비함, 오른쪽 1순위 시간표 */
+.bk2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 14px; align-items: start; }
+.bk-left { display: grid; gap: 14px; min-width: 0; }
+.bk-left > .card, .bk2 > .card { margin: 0; }
+.bk-tt { position: sticky; top: 0; }
+@media (max-width: 980px) { .bk2 { grid-template-columns: minmax(0, 1fr); } .bk-tt { position: static; } }
+.bk2 .basket { columns: 1; }
+.bk2 .basket li { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 8px; padding: 5px 0; flex-wrap: nowrap; }
+.bk2 .basket li > span:nth-child(2) { min-width: 0; line-height: 1.35; }
+.bk2 .basket .where { white-space: nowrap; }

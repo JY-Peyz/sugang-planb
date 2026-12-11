@@ -705,6 +705,7 @@ function resetAll() {
  * ?motion=0 이거나 운영체제에서 '움직임 줄이기'를 켜면 움직이지 않는다. ?bal=0 = 예전 칸 배치 */
 const QS = new URLSearchParams(location.search);
 const BAL = QS.get('bal') !== '0';
+const BK2 = QS.get('bk') !== '0';                  // ② 두 열 배치 (왼쪽 학점·겹침·예비함, 오른쪽 시간표). ?bk=0 = 예전 세로 쌓기
 const COLS = 3;
 const motion = {
   lastTab: null,
@@ -1042,7 +1043,8 @@ function viewBasket() {
     : cl.length
       ? `<ul class="clash-list">${cl.map((x) => `<li class="${x.level}">${ic(x.level === 'note' ? 'info' : 'alert')}<span>${clashMsg[x.level](x)}</span></li>`).join('')}</ul>`
       : '<div class="verdict ok">' + ic('check') + '<span>칸끼리 시간이 겹치는 과목이 없습니다.</span></div>';
-  return `<section class="card">
+  const ttHtml = ttGrid(S.slots.map((s) => ({ c: s.primary, kind: 'prim' })).filter((b) => course(b.c)), '1순위 과목 시간표');
+  const credCard = `<section class="card">
       <h3>학점</h3>
       <dl class="kv">
         <dt>계획 학점 (모든 1순위 성공)</dt><dd><span class="num">${plan}</span>학점</dd>
@@ -1051,19 +1053,33 @@ function viewBasket() {
       </dl>
       <p class="muted small" style="margin:6px 0 0">가능한 범위는 모든 칸이 1순위나 대안 중 하나로는 성공한다는 전제로 계산합니다.</p>
       <div class="verdict ${v.kind}" role="status">${esc(v.text)}</div>
-    </section>
-    <section class="card">
-      <h3>시간 겹침 점검 <span class="muted small">서로 다른 칸의 과목끼리</span></h3>
-      <div class="clash-wrap">
-        <div>${clashList}</div>
-        <div><p class="tt-title">1순위 시간표</p>${ttGrid(S.slots.map((s) => ({ c: s.primary, kind: 'prim' })).filter((b) => course(b.c)), '1순위 과목 시간표')}</div>
-      </div>
-    </section>
-    <section class="card">
+    </section>`;
+  const basketCard = `<section class="card">
       <h3>예비수강신청함에 담을 과목 (<span class="num">${list.length}</span> / ${BASKET_LIMIT})</h3>
       <ol class="basket">${list.map((c, i) => `<li><span class="idx">${i + 1}.</span><span>${esc(nm(c))} (${cr(c)}학점${timesOf(c).length ? ' · ' + esc(fmtTimes(timesOf(c))) : ''})</span><span class="where">${esc(usageText(c))}</span></li>`).join('')}</ol>
       ${over > 0 ? `<div class="verdict over" role="alert">예비수강신청함은 최대 ${BASKET_LIMIT}강좌입니다. ${over}개를 줄여야 합니다.</div>` : ''}
     </section>`;
+  if (BK2) {
+    return `<div class="bk2">
+      <div class="bk-left">${credCard}
+        <section class="card">
+          <h3>시간 겹침 점검 <span class="muted small">서로 다른 칸의 과목끼리</span></h3>
+          ${clashList}
+        </section>
+        ${basketCard}
+      </div>
+      <section class="card bk-tt"><h3>1순위 시간표 <span class="muted small">모든 1순위가 성공했을 때</span></h3>${ttHtml}</section>
+    </div>`;
+  }
+  return `${credCard}
+    <section class="card">
+      <h3>시간 겹침 점검 <span class="muted small">서로 다른 칸의 과목끼리</span></h3>
+      <div class="clash-wrap">
+        <div>${clashList}</div>
+        <div><p class="tt-title">1순위 시간표</p>${ttHtml}</div>
+      </div>
+    </section>
+    ${basketCard}`;
 }
 
 /* ③ 사전 결과 [REQ-06] */
