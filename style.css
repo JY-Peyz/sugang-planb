@@ -377,3 +377,165 @@ select { border: 1.5px solid var(--line-2); border-radius: 9px; padding: 8px 10p
 .tb.pop { animation: tbpop 1.2s ease-out; }
 @keyframes tbpop { 0% { transform: scale(.85); box-shadow: 0 0 0 0 rgba(217, 119, 6, .55); } 35% { transform: scale(1.04); box-shadow: 0 0 0 6px rgba(217, 119, 6, .25); } 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(217, 119, 6, 0); } }
 @media (prefers-reduced-motion: reduce) { .tb.pop { animation: none; } }
+
+/* ── 분반·교수 [REQ-19] ── */
+.form-row .sec { width: 130px; }
+.edit-form .form-row .sec { flex: 1 1 100%; width: auto; }
+.c-sec { white-space: nowrap; font-size: 12px; font-weight: 600; color: var(--ink-2); letter-spacing: -0.01em; }
+
+/* ── 신청 순서와 끌어서 순서 바꾸기 [REQ-20] ── */
+.slots-tip { display: flex; gap: 7px; align-items: flex-start; margin: 0 0 8px; font-size: 13px; color: var(--ink-2); }
+.slots-tip .i { width: 15px; height: 15px; margin-top: 2px; }
+.slots-tip b { color: var(--ink); }
+.slot { position: relative; }
+.slot-side { cursor: grab; user-select: none; -webkit-user-select: none; touch-action: none; align-self: stretch; justify-content: center; }
+.slot-no { display: inline-flex; align-items: center; gap: 2px; }
+.slot-no .i { width: 13px; height: 13px; margin-left: -3px; color: var(--ink-3); stroke-width: 2.6; }
+.slot-acts { display: flex; margin-left: -5px; }
+.slot-acts .ib { width: 24px; height: 22px; }
+.rc[data-drag] { cursor: grab; user-select: none; -webkit-user-select: none; }
+.rc[data-drag] .ib, .slot-side .ib, .slot-side .link-del { cursor: pointer; }
+.is-dragging, .is-dragging * { cursor: grabbing !important; user-select: none; }
+.dragging { z-index: 20; position: relative; transition: none; }
+.slot.dragging { box-shadow: 0 10px 26px rgba(31, 42, 36, .22); }
+.rc.dragging { box-shadow: 0 10px 22px rgba(31, 42, 36, .25); transform-origin: center; }
+.brow.is-first { border-color: var(--orange); box-shadow: 0 0 0 1.5px var(--orange), var(--lift); }
+.brow.is-first .tag.active { background: var(--orange); color: #fff; }
+.add-slot .form-row .grow { flex: 1 1 140px; }
+.add-slot .form-row .sec { width: 112px; }
+.add-slot .form-row .cr { width: 58px; }
+.add-slot .form-row .tm { width: 138px; }
+
+/* ── 시간표에서 끌어서 고르기 [REQ-21] ── */
+form[data-form] { position: relative; }
+.tm-wrap { display: inline-flex; align-items: center; gap: 2px; min-width: 0; }
+.tm-wrap .tm { flex: 1 1 auto; min-width: 0; }
+.form-row .tm-wrap .tm { width: 100%; }
+.add-slot .form-row .tm-wrap { width: 168px; }
+.edit-form .tm-wrap { flex: 1 1 120px; }
+.tp-btn { flex: none; width: 30px; height: 30px; border: 1.5px solid var(--line-2); border-radius: 8px; background: var(--card); }
+.tp-btn[aria-expanded="true"] { border-color: var(--green); background: var(--green-soft); color: var(--green); }
+.tpick { position: absolute; z-index: 40; top: calc(100% + 6px); right: 0; width: 330px; background: var(--card); border: 1.5px solid var(--ink); border-radius: 12px; padding: 10px 12px; box-shadow: 0 12px 28px rgba(31, 42, 36, .2); }
+.tp-tip { margin: 0 0 6px; font-size: 12px; color: var(--ink-2); line-height: 1.4; }
+.tp-grid { display: grid; grid-template-columns: 22px repeat(6, 1fr); grid-auto-rows: 17px; gap: 2px; user-select: none; -webkit-user-select: none; touch-action: none; }
+.tp-h, .tp-p { font-size: 11px; font-weight: 700; color: var(--ink-2); display: grid; place-items: center; }
+.tp-c { border-radius: 3px; background: rgba(31, 42, 36, .05); border: 1px solid var(--line); cursor: pointer; }
+.tp-c:hover { border-color: var(--green); }
+.tp-c.busy { background: repeating-linear-gradient(135deg, rgba(31, 42, 36, .07) 0 3px, transparent 3px 6px); }
+.tp-c.on { background: var(--green); border-color: var(--green-600); }
+.tp-c.on.busy { background: var(--warn); border-color: var(--warn); }
+.tp-foot { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+.tp-now { flex: 1; font-size: 13px; font-weight: 700; color: var(--green); }
+.alt-forms form { grid-template-columns: 84px minmax(0,1fr) 104px 56px 186px auto; }
+.alt-forms form[data-form="addAltExisting"] { grid-template-columns: 84px minmax(0,1fr) auto; }
+.alt-forms form .sec { width: 100%; }
+.tp-lg { display: inline-block; width: 11px; height: 11px; border-radius: 3px; vertical-align: -1px; margin: 0 3px 0 6px; border: 1px solid var(--line-2); }
+.tp-lg.busy { background: repeating-linear-gradient(135deg, rgba(31, 42, 36, .18) 0 2px, transparent 2px 4px); }
+.tp-lg.clash { background: var(--warn); border-color: var(--warn); }
+
+/* ── 사용 방법 [ADJ-9] ── */
+.help { width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 48px); overflow: auto; border: 1.5px solid var(--ink); border-radius: 16px; background: var(--card); color: var(--ink); padding: 18px 22px 18px; box-shadow: 0 18px 44px rgba(31, 42, 36, .28); }
+.help::backdrop { background: rgba(31, 42, 36, .38); }
+.help-head { display: flex; align-items: center; justify-content: space-between; }
+.help-head h2 { margin: 0; font-size: 20px; letter-spacing: -0.03em; }
+.help-lead { margin: 8px 0 12px; font-size: 13.5px; color: var(--ink-2); line-height: 1.55; }
+.help-lead strong { color: var(--ink); }
+.help-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.help-steps li { display: grid; grid-template-columns: 34px 1fr; gap: 10px; align-items: start; font-size: 13.5px; line-height: 1.5; }
+.help-steps b { display: grid; place-items: center; height: 24px; border-radius: 999px; background: var(--green); color: #fff; font-size: 12px; }
+.help-steps em { font-style: normal; font-weight: 700; color: var(--orange); }
+.help-tips { list-style: none; margin: 14px 0 0; padding: 10px 12px; display: grid; gap: 5px; border-radius: 10px; background: var(--green-soft); font-size: 12.5px; line-height: 1.5; color: var(--ink-2); }
+.help-tips strong { display: inline-block; min-width: 108px; color: var(--green); }
+.help-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+@media (max-width: 560px) { .help-tips strong { display: block; min-width: 0; } }
+
+/* ── 화면에서 하나씩 보기 [ADJ-9] ── */
+.tour { position: fixed; inset: 0; z-index: 90; }
+.tour[hidden] { display: none; }
+.tour-hole { position: fixed; border-radius: 12px; box-shadow: 0 0 0 3px var(--orange), 0 0 0 9999px rgba(31, 42, 36, .5); transition: top .35s ease, left .35s ease, width .35s ease, height .35s ease; pointer-events: none; }
+.tour-card { position: fixed; width: 320px; max-width: calc(100vw - 24px); background: var(--card); border: 1.5px solid var(--ink); border-radius: 14px; padding: 12px 14px 12px; box-shadow: 0 14px 34px rgba(31, 42, 36, .3); transition: top .35s ease, left .35s ease; }
+.tour-no { margin: 0; font-size: 11.5px; font-weight: 800; color: var(--orange); letter-spacing: .02em; }
+.tour-title { margin: 2px 0 4px; font-size: 16px; letter-spacing: -0.03em; }
+.tour-text { margin: 0; font-size: 13px; line-height: 1.55; color: var(--ink-2); }
+.tour-foot { display: flex; align-items: center; gap: 6px; margin-top: 10px; }
+.tour-foot span { flex: 1; }
+.tour-skip { border: 0; background: none; padding: 4px 0; font: inherit; font-size: 12.5px; color: var(--ink-3); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .tour-hole, .tour-card { transition: none; } }
+
+/* ── 칸 균형: 같은 3열 틀 [?bal=0 = 예전] ── */
+.bal .route { display: grid; grid-template-columns: minmax(0, 1fr) 30px minmax(0, 1fr) 30px minmax(0, 1fr) 76px; align-items: center; row-gap: 10px; }
+.bal .route > .rc { width: auto; min-width: 0; }
+.bal .add-card { margin-left: 12px; width: auto; height: 76px; }
+.bal .ghost-card { height: 76px; border: 1.5px dashed var(--line-2); border-radius: 10px; opacity: .45; }
+.bal .rc-gap { width: 30px; }
+.bal .slot-side { align-self: stretch; justify-content: center; border-right: 1px solid var(--line); padding-right: 8px; }
+
+/* ── 움직임 ── */
+.rc { transition: box-shadow .18s ease, transform .18s ease; }
+@media (hover: hover) { .rc:hover { box-shadow: 0 6px 14px rgba(31, 42, 36, .14); transform: translateY(-2px); } }
+.rc.dragging, .slot.dragging { transition: none; }
+.btn, .tab, .add-card, .ib { transition: background-color .16s ease, border-color .16s ease, color .16s ease, transform .12s ease, box-shadow .16s ease; }
+.btn:active:not(:disabled), .add-card:active, .ib:active:not(:disabled) { transform: scale(.96); }
+.slot, .brow { transition: border-color .2s ease, box-shadow .2s ease; }
+.toast { transition: opacity .22s ease, transform .32s cubic-bezier(.2, .9, .3, 1.25); }
+@keyframes m-pop { from { opacity: 0; transform: translateY(-4px) scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes m-dlg { from { opacity: 0; transform: translateY(12px) scale(.97); } to { opacity: 1; transform: none; } }
+@keyframes m-fade { from { opacity: 0; } to { opacity: 1; } }
+.tpick { transform-origin: top right; animation: m-pop .18s cubic-bezier(.2, .8, .2, 1); }
+.help[open] { animation: m-dlg .26s cubic-bezier(.2, .8, .2, 1); }
+.help[open]::backdrop { animation: m-fade .26s ease; }
+.tour:not([hidden]) { animation: m-fade .25s ease; }
+.tour-card { animation: m-pop .22s cubic-bezier(.2, .8, .2, 1); }
+.err:not([hidden]) { animation: m-pop .18s ease; }
+.still *, .still *::before, .still *::after { animation: none !important; transition: none !important; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+@media (max-width: 560px) {                          /* 휴대폰은 예전처럼 세로로 쌓는다 */
+  .bal .route { display: flex; }
+  .bal .ghost-card, .bal .rc-gap, .bal .add-gap { display: none; }
+  .bal .add-card { margin: 8px 0 0; width: 100%; height: 40px; }
+  .bal .slot-side { border-right: 0; padding-right: 0; }
+}
+/* 고치는 중인 카드가 있는 칸은 예전처럼 흐르게 (입력칸이 넓어 3열 틀에 들어가지 않음) */
+.bal .route:has(.rc.editing) { display: flex; }
+.bal .route:has(.rc.editing) > .rc { width: 196px; }
+.bal .route:has(.rc.editing) > .rc.editing { width: 290px; }
+.bal .route:has(.rc.editing) .ghost-card, .bal .route:has(.rc.editing) .rc-gap, .bal .route:has(.rc.editing) .add-gap { display: none; }
+.bal .route:has(.rc.editing) .add-card { width: 64px; }
+
+/* ── 끌어서 순서 바꾸기 2: 다른 카드·칸이 비켜서 자리를 내주고, 놓일 자리는 점선 틀 ── */
+.drag-item { transition: transform .24s cubic-bezier(.2, .8, .2, 1) !important; }
+.drag-item.dragging { transition: none !important; z-index: 20; }
+.drag-item.dragging.settle { transition: transform .2s cubic-bezier(.2, .8, .2, 1) !important; }
+.rc.dragging { box-shadow: 0 16px 32px rgba(31, 42, 36, .28); border-color: var(--orange); }
+.slot.dragging { box-shadow: 0 18px 40px rgba(31, 42, 36, .24); border-color: var(--orange); opacity: 1; }
+.dragging.settle { box-shadow: var(--lift-strong); }
+.drop-ph { position: absolute; z-index: 4; box-sizing: border-box; pointer-events: none; border: 2px dashed var(--orange); border-radius: 10px; background: rgba(210, 115, 58, .08);
+  transition: left .24s cubic-bezier(.2, .8, .2, 1), top .24s cubic-bezier(.2, .8, .2, 1), width .24s, height .24s, opacity .2s, border-color .15s, background-color .15s;
+  display: grid; place-items: center; font-size: 12px; font-weight: 800; color: var(--warn); }
+.drop-ph.ph-slot { border-radius: 14px; }
+.drop-ph.no { border-color: var(--warn); background: rgba(194, 59, 43, .08); }
+.drop-ph.no::after { content: attr(data-why); }
+.drop-ph.out { opacity: 0; }
+.still .drop-ph { transition: none; }
+.rc.dragging.no { border-color: var(--warn); box-shadow: 0 16px 32px rgba(194, 59, 43, .25); }
+.rc.dragging.no .rank { background: var(--warn); color: #fff; }
+.rc.dragging.no::after { content: attr(data-why); position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%); white-space: nowrap; background: var(--warn); color: #fff; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 99px; top: auto; right: auto; width: auto; }
+.drag-host { position: relative; }
+/* 대안 '새 과목' 입력줄: 분반·시간 칸이 더해져 한 줄에 다 들어가지 않는다 → 늘 두 줄
+   (1줄: 과목명·분반·교수·학점 / 2줄: 시간·[추가]) — 1024px 폭에서 과목명 칸이 사라지던 문제 */
+.alt-forms form[data-form="addAltNew"] { grid-template-columns: 84px minmax(0, 1fr) 120px 56px; }
+.alt-forms form[data-form="addAltNew"] .tm-wrap { grid-column: 2 / span 2; width: 100%; }
+.alt-forms form[data-form="addAltNew"] .btn { grid-column: 4; }
+/* 휴대폰: 대안 입력줄(분반·시간 칸이 더해진 뒤)이 화면 밖으로 나가지 않게 두 줄로 */
+@media (max-width: 560px) {
+  .alt-forms form { grid-template-columns: minmax(0, 1fr) 64px; }
+  .alt-forms form[data-form="addAltExisting"] { grid-template-columns: minmax(0, 1fr) 64px; }
+  .alt-forms form .grow { grid-column: 1 / -1; }
+  .alt-forms form[data-form="addAltExisting"] .grow { grid-column: 1; }
+  .alt-forms form .tm-wrap { grid-column: 1; width: 100%; }
+  .alt-forms .tpick { right: auto; left: 0; width: min(330px, calc(100vw - 40px)); }
+  .alt-forms form[data-form="addAltNew"] { grid-template-columns: minmax(0, 1fr) 64px; }
+  .alt-forms form[data-form="addAltNew"] .tm-wrap { grid-column: 1; }
+  .alt-forms form[data-form="addAltNew"] .btn { grid-column: 2; }
+}

@@ -22,7 +22,7 @@ const TITLE = {                                      // 화면 제목 — [강�
   day: '위에서부터 [차례대로] 신청',
 };
 const HINT = {                                       // [ADJ-6] 화면 첫 줄 안내
-  plan: '1순위 과목을 넣고, 실패했을 때 대신 신청할 과목을 순서대로 붙이세요.',
+  plan: '위 칸일수록 먼저 신청합니다. 놓치면 안 되는 과목을 위에 두고, 실패했을 때 대신 신청할 과목을 순서대로 붙이세요.',
   basket: '학교 예비수강신청함에 담을 과목과, 결과에 따라 달라지는 학점을 확인하세요.',
   pre: '사전수강신청 결과를 보고 과목마다 상태를 고르세요.',
   day: '위에서부터 신청하세요. 결과를 누르면 다음에 할 일이 바로 보입니다.',
@@ -30,6 +30,10 @@ const HINT = {                                       // [ADJ-6] 화면 첫 줄 �
 const ICON = {                                       // 선 아이콘 (화면 표시용)
   up: '<path d="M12 19V5M5 12l7-7 7 7"/>',
   down: '<path d="M12 5v14M19 12l-7 7-7-7"/>',
+  left: '<path d="M19 12H5M12 19l-7-7 7-7"/>',
+  right: '<path d="M5 12h14M12 5l7 7-7 7"/>',
+  grid: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M9 4v17M15 4v17"/>',
+  grip: '<circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/>',
   edit: '<path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>',
   x: '<path d="M18 6 6 18M6 6l12 12"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
@@ -39,11 +43,13 @@ const ICON = {                                       // 선 아이콘 (화면 �
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/>',
   basket: '<path d="m5 11 4-7M19 11l-4-7M2 11h20M3.5 11l1.6 7.4a2 2 0 0 0 2 1.6h9.8a2 2 0 0 0 2-1.6l1.6-7.4"/>',
 };
+const bare = (w) => String(w).replace(/\s*\([^()]*\)$/, '');   // '컴퓨팅사고 (01 김교수)' → 조사는 '컴퓨팅사고'에 붙인다
 const euro = (w) => {                                // 받침에 따라 '으로'/'로'
   const c = w.charCodeAt(w.length - 1) - 0xac00;
   return c >= 0 && c % 28 !== 0 && c % 28 !== 8 ? '으로' : '로';
 };
-const josa = (w, a, b) => {                          // 받침 있으면 a, 없으면 b (한글이 아니면 'a(b)')
+const josa = (w0, a, b) => {                         // 받침 있으면 a, 없으면 b (한글이 아니면 'a(b)')
+  const w = bare(w0);
   const c = String(w).charCodeAt(String(w).length - 1) - 0xac00;
   if (!(c >= 0 && c <= 11171)) return `${a}(${b})`;
   return c % 28 ? a : b;
@@ -95,6 +101,9 @@ function checkShape(d) {
     && d.courses.every((c) => c && typeof c.id === 'string' && typeof c.name === 'string' && Number.isInteger(c.credits))
     && d.slots.every((s) => s && typeof s.id === 'string' && typeof s.primary === 'string' && Array.isArray(s.alts));
   if (!ok) throw new Error('bad shape');
+  d.courses.forEach((c) => {                         // [REQ-19] 분반·교수는 없어도 된다 (예전 저장 내용 포함)
+    c.sec = typeof c.sec === 'string' ? c.sec.replace(/\s+/g, ' ').trim().slice(0, 20) : '';
+  });
   d.courses.forEach((c) => {                         // [REQ-12] 시간은 없어도 된다 (예전 저장 내용 포함)
     c.times = Array.isArray(c.times)
       ? c.times.filter((t) => t && Number.isInteger(t.d) && t.d >= 0 && t.d < DAYS.length
@@ -118,7 +127,14 @@ function save() {
 /* ───────── 조회 도우미 ───────── */
 const course = (id) => S.courses.find((c) => c.id === id);
 const cr = (id) => (course(id) ? course(id).credits : 0);
-const nm = (id) => (course(id) ? course(id).name : '(삭제된 과목)');
+const secOf = (id) => (course(id) && course(id).sec) || '';
+const nm = (id) => (course(id) ? course(id).name + (secOf(id) ? ` (${secOf(id)})` : '') : '(삭제된 과목)');
+const nmH = (id) => {                                // 화면용: 과목명 + 작은 글씨 분반·교수 [REQ-19]
+  const c = course(id);
+  if (!c) return esc(nm(id));
+  return esc(c.name) + (c.sec ? ` <span class="c-sec">${esc(c.sec)}</span>` : '');
+};
+const subj = (id) => (course(id) ? course(id).name.toLowerCase() : '');   // [REQ-19] 같은 과목 = 과목명이 같음 (분반은 달라도)
 const slotById = (id) => S.slots.find((s) => s.id === id);
 const preOf = (cid) => (S.pre[cid] ? S.pre[cid].status : null);
 const slotCourses = (s) => [s.primary, ...s.alts];
@@ -197,8 +213,24 @@ function overlapText(a, b) {                         // 두 과목이 겹치는 
   return fmtTimes(normTimes(hit));
 }
 const sameName = (a, b) => a.toLowerCase() === b.toLowerCase();
-function nameTaken(name, exceptId) {
-  return S.courses.some((c) => c.id !== exceptId && sameName(c.name, name));
+const parseSec = (v) => String(v || '').replace(/\s+/g, ' ').trim().slice(0, 20);   // [REQ-19] 분반·교수 (선택, 20자)
+// [E-04][REQ-19] 과목명과 분반·교수가 모두 같을 때만 같은 강좌로 본다
+function nameTaken(name, sec, exceptId) {         // 같은 강좌가 있으면 그 과목을 돌려준다
+  return S.courses.find((c) => c.id !== exceptId && sameName(c.name, name) && sameName(c.sec || '', sec));
+}
+const timeKey = (t) => fmtTimes(normTimes(t || []));
+function dupMsg(sec, tail = '', taken = null, times = []) {
+  // 분반·교수까지 같은데 시간이 다르면 = 같은 교수의 다른 시간 강좌일 수 있다 → 분반 번호로 구분하라고 알려 준다
+  if (sec && taken && times.length && (taken.times || []).length && timeKey(times) !== timeKey(taken.times)) {
+    return `같은 과목·같은 분반·교수가 이미 있습니다(${timeKey(taken.times)}). 같은 교수의 다른 시간 강좌라면 분반 번호를 함께 적으세요 (예: 01 김교수, 02 김교수).${tail}`;
+  }
+  return sec ? `같은 과목·같은 분반이 이미 있습니다.${tail}`
+    : `같은 이름의 과목이 이미 있습니다. 다른 분반이면 분반·교수 칸에 적어 구분하세요.${tail}`;
+}
+// [REQ-19] 같은 과목의 다른 분반을 두 칸의 1순위로 둘 수 없다 (둘 다 성공해도 하나만 듣는다)
+function primarySubjClash(name, exceptSlot) {
+  const i = S.slots.findIndex((o) => o !== exceptSlot && course(o.primary) && sameName(course(o.primary).name, name));
+  return i < 0 ? '' : `같은 과목의 다른 분반이 이미 칸 ${i + 1}의 1순위입니다. 그 칸의 대안으로 넣으세요.`;
 }
 
 /* ───────── 계산 [REQ-03][REQ-04][REQ-05] ───────── */
@@ -264,15 +296,19 @@ function maxVerdict() {                        // [REQ-04] 판정 3단계
 /* ───────── 순서표 [REQ-07][REQ-08][ADJ-1][ADJ-2][ADJ-5] ───────── */
 function computeBoard() {
   // 1단계: 끝난 칸(사전 확정·당일 성공)을 위에서부터 정한다. 한 과목은 한 칸만 채운다 [ADJ-1][ADJ-2]
+  // 칸 순서 = 신청 순서라서, 위 칸이 먼저 과목을 차지한다 [REQ-20]
   const taken = new Set();     // 어느 칸에서든 확정·성공한 과목
+  const takenSubj = new Set(); // 그 과목명 — 같은 과목의 다른 분반은 더 신청하지 않는다 [REQ-19]
+  const free = (c) => !taken.has(c) && !takenSubj.has(subj(c));
+  const take = (c) => { taken.add(c); takenSubj.add(subj(c)); };
   const done = S.slots.map((s) => {
     const list = slotCourses(s).filter((c) => course(c));
     const checks = (S.checks[s.id] || []).filter((k) => list.includes(k.course));
     // 규칙 1: 사전 결과 '확정' 과목이 있으면 그 칸은 확정 (1순위 우선, 그다음 높은 순위)
-    const conf = list.find((c) => preOf(c) === 'confirmed' && !taken.has(c));
-    if (conf) { taken.add(conf); return { state: 'pre', course: conf }; }
-    const succ = checks.find((k) => k.result === 'success' && !taken.has(k.course));
-    if (succ) { taken.add(succ.course); return { state: 'success', course: succ.course }; }
+    const conf = list.find((c) => preOf(c) === 'confirmed' && free(c));
+    if (conf) { take(conf); return { state: 'pre', course: conf }; }
+    const succ = checks.find((k) => k.result === 'success' && free(k.course));
+    if (succ) { take(succ.course); return { state: 'success', course: succ.course }; }
     return null;
   });
   const fixed = [...taken];
@@ -295,6 +331,7 @@ function computeBoard() {
     const items = list.map((c, i) => {
       let skip = null; let clashWith = null;
       if (taken.has(c)) skip = 'taken';                           // 규칙 2 [ADJ-1]
+      else if (takenSubj.has(subj(c))) skip = 'sameSubj';         // 규칙 2-2 [REQ-19] 다른 분반이 이미 확정·성공
       else if (preOf(c) === 'closed') skip = 'closed';            // 규칙 3
       else if (failed.has(c)) skip = 'failed';
       else if (failedAny.has(c)) skip = 'failedElsewhere';        // [ADJ-8]
@@ -313,13 +350,22 @@ function computeBoard() {
     return { slot: s, idx, state: 'active', items, cur, canUndo: checks.length > 0, warns: [] };
   });
 
-  // 지금 신청 과목에 붙이는 주의 [REQ-12][ADJ-7]
+  // 지금 신청 과목에 붙이는 주의 [REQ-12][REQ-19][REQ-20][ADJ-7] — 위 칸을 먼저 신청한다
   const active = board.filter((b) => b.state === 'active');
+  active.forEach((b, k) => { b.order = k + 1; });
   active.forEach((b) => {
     active.forEach((o) => {
       if (o === b || o.cur.c === b.cur.c) return;
+      const on = `'${nm(o.cur.c)}'${josa(nm(o.cur.c), '과', '와')}`;
+      if (subj(o.cur.c) === subj(b.cur.c)) {
+        if (o.idx < b.idx) b.warns.push(`위 칸 ${o.idx + 1}에서 같은 과목 '${nm(o.cur.c)}'${josa(nm(o.cur.c), '을', '를')} 먼저 신청합니다. 그 분반이 성공하면 이 과목은 건너뜁니다.`);
+        return;
+      }
       const when = overlapText(b.cur.c, o.cur.c);
-      if (when) b.warns.push(`칸 ${o.idx + 1}의 지금 신청 '${nm(o.cur.c)}'${josa(nm(o.cur.c), '과', '와')} ${when} 겹칩니다. 둘 중 하나만 성공할 수 있습니다.`);
+      if (!when) return;
+      b.warns.push(o.idx < b.idx
+        ? `위 칸 ${o.idx + 1}의 ${on} ${when} 겹칩니다. 위 칸 과목이 성공하면 이 과목은 신청할 수 없습니다.`
+        : `아래 칸 ${o.idx + 1}의 ${on} ${when} 겹칩니다. 이 과목을 먼저 신청하세요.`);
     });
     const max = S.maxCredits;
     if (max != null && fixedCredits + cr(b.cur.c) > max) {
@@ -350,10 +396,39 @@ function refocus(key, msg) {                   // 오류가 난 입력칸에 커
   const f = $(`form[data-key="${key}"]`);
   if (!f) return;
   const el = msg.startsWith('학점') ? f.elements.ccredits
-    : (msg.startsWith('시간') || msg.startsWith('교시')) ? f.elements.ctime : f.elements.cname;
+    : (msg.startsWith('시간') || msg.startsWith('교시')) ? f.elements.ctime
+      : msg.startsWith('같은 과목·같은 분반') && f.elements.csec ? f.elements.csec : f.elements.cname;
   if (el) { el.focus(); el.select(); }
 }
 function clearErr(key) { delete ui.errors[key]; }
+
+const keepVals = (key, f) => [key, f.elements.cname.value, f.elements.ccredits.value, f.elements.ctime.value, f.elements.csec ? f.elements.csec.value : ''];
+
+// [REQ-02][REQ-20] 칸 안 순서를 새로 정한다 (list[0] = 1순위). 버튼과 끌기가 함께 쓴다
+function reorderSlot(s, list, movedId) {
+  const before = slotCourses(s).join();
+  if (list.join() === before) { render(); return; }
+  const np = list[0];
+  if (np !== s.primary) {                                          // 1순위가 바뀌는 경우
+    let why = '';
+    if (usage(np).some((u) => u.slot !== s)) why = '다른 칸에도 들어 있는 과목은 1순위로 올릴 수 없습니다. 다른 칸에서 먼저 빼세요.'; // [E-17]
+    else why = primarySubjClash(course(np).name, s);               // [E-16]
+    if (why) { render(); toast(why, 4500); return; }
+  }
+  s.primary = np;
+  s.alts = list.slice(1);
+  const k = list.indexOf(movedId) + 1;
+  commit(np !== before.split(',')[0] ? `'${nm(np)}'${josa(nm(np), '을', '를')} 1순위로 올렸습니다.`
+    : movedId ? `'${nm(movedId)}'${josa(nm(movedId), '을', '를')} ${k}순위로 옮겼습니다.` : '');
+}
+// [REQ-20] 칸 순서(= 신청 순서)를 새로 정한다
+function reorderSlots(ids, movedId) {
+  if (ids.join() === S.slots.map((x) => x.id).join()) { render(); return; }
+  S.slots = ids.map(slotById);
+  const k = ids.indexOf(movedId) + 1;
+  const s = slotById(movedId);
+  commit(s ? `'${nm(s.primary)}' 칸을 ${k}번째로 옮겼습니다. 위 칸부터 신청합니다.` : '');
+}
 
 function removeIfUnused(cid) {
   if (usage(cid).length === 0) {
@@ -367,10 +442,14 @@ const actions = {
   addPrimary(form) {
     try {
       const name = parseName(form.elements.cname.value);
+      const sec = parseSec(form.elements.csec.value);                          // [REQ-19]
       const credits = parseCredits(form.elements.ccredits.value);
       const times = parseTimes(form.elements.ctime.value);                      // [REQ-12][E-14]
-      if (nameTaken(name)) throw new InputError('같은 이름의 과목이 이미 있습니다.'); // [E-04]
-      const c = { id: uid('c'), name, credits, times };
+      const dup = nameTaken(name, sec);
+      if (dup) throw new InputError(dupMsg(sec, '', dup, times));              // [E-04]
+      const other = primarySubjClash(name);                                    // [E-16]
+      if (other) throw new InputError(other);
+      const c = { id: uid('c'), name, sec, credits, times };
       S.courses.push(c);
       S.slots.push({ id: uid('s'), primary: c.id, alts: [] });
       clearErr('addPrimary');
@@ -380,7 +459,7 @@ const actions = {
     } catch (e) {
       if (!(e instanceof InputError)) throw e;
       setErr('addPrimary', e.message);
-      render(['addPrimary', form.elements.cname.value, form.elements.ccredits.value, form.elements.ctime.value]);
+      render(keepVals('addPrimary', form));
       refocus('addPrimary', e.message);
     }
   },
@@ -391,10 +470,12 @@ const actions = {
     const key = 'altNew-' + sid;
     try {
       const name = parseName(form.elements.cname.value);
+      const sec = parseSec(form.elements.csec.value);                          // [REQ-19]
       const credits = parseCredits(form.elements.ccredits.value);
       const times = parseTimes(form.elements.ctime.value);                      // [REQ-12][E-14]
-      if (nameTaken(name)) throw new InputError("같은 이름의 과목이 이미 있습니다. '이미 넣은 과목'에서 고르세요."); // [E-04]
-      const c = { id: uid('c'), name, credits, times };
+      const dup = nameTaken(name, sec);
+      if (dup) throw new InputError(dupMsg(sec, " 같은 강좌라면 '이미 넣은 과목'에서 고르세요.", dup, times)); // [E-04]
+      const c = { id: uid('c'), name, sec, credits, times };
       S.courses.push(c);
       slotById(sid).alts.push(c.id);
       clearErr(key);
@@ -404,7 +485,7 @@ const actions = {
     } catch (e) {
       if (!(e instanceof InputError)) throw e;
       setErr(key, e.message);
-      render([key, form.elements.cname.value, form.elements.ccredits.value, form.elements.ctime.value]);
+      render(keepVals(key, form));
       refocus(key, e.message);
     }
   },
@@ -429,14 +510,24 @@ const actions = {
     }
   },
 
-  // [REQ-02] 대안 순위 올리기·내리기
+  // [REQ-02] 대안 순위 올리기·내리기 — 2순위를 올리면 1순위와 자리를 바꾼다 [REQ-20]
   move(btn) {
     const s = slotById(btn.dataset.slot);
-    const i = +btn.dataset.i;
+    const i = +btn.dataset.i + 1;                                  // 칸 안 순서 (0 = 1순위)
     const j = i + (btn.dataset.dir === 'up' ? -1 : 1);
-    if (j < 0 || j >= s.alts.length) return;
-    [s.alts[i], s.alts[j]] = [s.alts[j], s.alts[i]];
-    commit();
+    const list = slotCourses(s);
+    if (j < 0 || j >= list.length) return;
+    [list[i], list[j]] = [list[j], list[i]];
+    reorderSlot(s, list, btn.dataset.course);
+  },
+  // [REQ-20] 칸 순서(= 신청 순서) 올리기·내리기
+  moveSlot(btn) {
+    const i = S.slots.findIndex((x) => x.id === btn.dataset.slot);
+    const j = i + (btn.dataset.dir === 'up' ? -1 : 1);
+    if (i < 0 || j < 0 || j >= S.slots.length) return;
+    const list = S.slots.slice();
+    [list[i], list[j]] = [list[j], list[i]];
+    reorderSlots(list.map((x) => x.id), btn.dataset.slot);
   },
 
   // [REQ-01][ADJ-3] 이 칸에서만 빼기
@@ -483,13 +574,19 @@ const actions = {
     const cid = form.dataset.course;
     try {
       const name = parseName(form.elements.cname.value);
+      const sec = parseSec(form.elements.csec.value);                          // [REQ-19]
       const credits = parseCredits(form.elements.ccredits.value);
       const times = parseTimes(form.elements.ctime.value);                      // [REQ-12][E-14]
-      if (nameTaken(name, cid)) throw new InputError('같은 이름의 과목이 이미 있습니다.'); // [E-04]
+      const dup = nameTaken(name, sec, cid);
+      if (dup) throw new InputError(dupMsg(sec, '', dup, times));              // [E-04]
+      const prim = usage(cid).find((u) => u.rank === 1);
+      const other = prim ? primarySubjClash(name, prim.slot) : '';             // [E-16]
+      if (other) throw new InputError(other);
       const n = usage(cid).length;
       if (n > 1 && !window.confirm(`이 과목은 ${n}개 칸에 쓰이고 있습니다. ${n}개 칸에 함께 적용할까요?`)) return;
       const c = course(cid);
       c.name = name;
+      c.sec = sec;
       c.credits = credits;
       c.times = times;
       ui.editing = null;
@@ -498,7 +595,7 @@ const actions = {
     } catch (e) {
       if (!(e instanceof InputError)) throw e;
       setErr('edit', e.message);
-      render(['edit', form.elements.cname.value, form.elements.ccredits.value, form.elements.ctime.value]);
+      render(keepVals('edit', form));
       refocus('edit', e.message);
     }
   },
@@ -602,7 +699,64 @@ function resetAll() {
 }
 
 /* ───────── 그리기 ───────── */
+/* ───────── 움직임 ─────────
+ * 탭을 바꾸면 화면이 살짝 올라오며 나타나고, 칸·카드는 순서가 바뀌면 원래 자리에서 새 자리로 미끄러진다(FLIP).
+ * 새로 생긴 칸·카드·입력줄은 작게 커지며 나타나고, 학점 숫자가 바뀌면 살짝 튀어 오른다.
+ * ?motion=0 이거나 운영체제에서 '움직임 줄이기'를 켜면 움직이지 않는다. ?bal=0 = 예전 칸 배치 */
+const QS = new URLSearchParams(location.search);
+const BAL = QS.get('bal') !== '0';
+const COLS = 3;
+const motion = {
+  lastTab: null,
+  on: QS.get('motion') !== '0' && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches),
+};
+const EASE = 'cubic-bezier(.2, .8, .2, 1)';
+const FLIP_SEL = '#main .slot, #main .route > .rc[data-course], #main .alt-forms, #main .brow';
+function anim(el, frames, ms) { if (motion.on && el && el.animate) el.animate(frames, { duration: ms, easing: EASE }); }
+function flipKey(el) {
+  if (el.matches('.slot')) return 's' + el.dataset.slot;
+  if (el.matches('.rc[data-course]')) { const sl = el.closest('[data-slot]'); return 'c' + (sl ? sl.dataset.slot : '') + el.dataset.course; }
+  if (el.matches('.alt-forms')) { const sl = el.closest('.slot'); return 'f' + (sl ? sl.dataset.slot : ''); }
+  if (el.matches('.brow')) return 'b' + el.getAttribute('aria-label');
+  return null;
+}
+function flipSnap() {
+  const m = new Map();
+  if (!motion.on) return m;
+  document.querySelectorAll(FLIP_SEL).forEach((el) => { const k = flipKey(el); if (k) m.set(k, el.getBoundingClientRect()); });
+  return m;
+}
+function flipPlay(before) {
+  if (!motion.on) return;
+  const z = parseFloat(document.documentElement.style.zoom) || 1;
+  document.querySelectorAll(FLIP_SEL).forEach((el) => {
+    const k = flipKey(el);
+    if (!k) return;
+    const was = before.get(k);
+    if (!was) { if (before.size) anim(el, [{ opacity: 0, transform: 'scale(.96)' }, { opacity: 1, transform: 'none' }], 240); return; }
+    const now = el.getBoundingClientRect();
+    const dx = (was.left - now.left) / z; const dy = (was.top - now.top) / z;
+    if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+    anim(el, [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], 320);
+  });
+}
+function numSnap() {
+  const m = new Map();
+  document.querySelectorAll('#summary .stat').forEach((st) => m.set(st.firstElementChild.textContent, st.querySelector('b').textContent));
+  return m;
+}
+function numPlay(before) {
+  document.querySelectorAll('#summary .stat').forEach((st) => {
+    const b = st.querySelector('b');
+    const was = before.get(st.firstElementChild.textContent);
+    if (was != null && was !== b.textContent) anim(b, [{ transform: 'translateY(-6px) scale(1.12)', opacity: 0.4 }, { transform: 'none', opacity: 1 }], 360);
+  });
+}
+
 function render(keep) {
+  if (typeof tp !== 'undefined') tp.form = null;     // 화면을 다시 그리면 열려 있던 시간 격자는 닫힌다
+  const before = motion.lastTab === S.lastTab ? flipSnap() : null;
+  const nums = numSnap();
   renderTabs();
   renderSummary();
   renderBanner();
@@ -614,11 +768,20 @@ function render(keep) {
   main.innerHTML = `<div class="hero"><div class="hero-txt"><p class="step-no">STEP 0${n}</p><h2>${title}</h2><p class="hint">${esc(HINT[tab])}</p></div>${side}</div>` + ({
     plan: viewPlan, basket: viewBasket, pre: viewPre, day: viewDay,
   }[tab])();
+  if (motion.lastTab !== null) {                     // 처음 그릴 때는 움직이지 않는다
+    if (before) flipPlay(before); else anim(main, [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], 260);
+    numPlay(nums);
+  }
+  motion.lastTab = S.lastTab;
   // 오류가 난 입력칸은 사용자가 적은 값을 그대로 되살린다
   if (keep) {
-    const [k, name, credits, time] = keep;
+    const [k, name, credits, time, sec] = keep;
     const f = $(`form[data-key="${k}"]`);
-    if (f) { f.elements.cname.value = name; f.elements.ccredits.value = credits; if (f.elements.ctime) f.elements.ctime.value = time || ''; }
+    if (f) {
+      f.elements.cname.value = name; f.elements.ccredits.value = credits;
+      if (f.elements.ctime) f.elements.ctime.value = time || '';
+      if (f.elements.csec) f.elements.csec.value = sec || '';
+    }
   }
 }
 
@@ -690,9 +853,10 @@ function courseRow(s, cid, rank, i) {               // 경로 카드 한 장 (�
     return `<div class="rc editing ${rank === 1 ? 'primary' : ''}">
       <form id="f-edit" class="edit-form" data-form="saveEdit" data-key="edit" data-course="${cid}" autocomplete="off">
         <div class="form-row">${badge}<input class="grow" type="text" name="cname" maxlength="40" value="${esc(c.name)}" aria-label="과목명"></div>
+        <div class="form-row"><input class="sec grow" type="text" name="csec" maxlength="20" value="${esc(c.sec || '')}" placeholder="분반·교수 예: 01 김교수" aria-label="분반·교수 (선택)"></div>
         <div class="form-row">
           <input class="cr" type="text" name="ccredits" inputmode="numeric" value="${c.credits}" aria-label="학점">
-          <input class="tm grow" type="text" name="ctime" maxlength="40" value="${esc(fmtTimes(c.times))}" placeholder="시간 예: 월3-4 수3" aria-label="요일·교시 (선택)">
+          ${tmField('tm-wrap grow', fmtTimes(c.times), '시간 예: 월3-4 수3', '요일·교시 (선택)')}
         </div>
         <div class="form-row">
           <button class="btn btn-primary btn-sm">저장</button>
@@ -706,28 +870,51 @@ function courseRow(s, cid, rank, i) {               // 경로 카드 한 장 (�
   const clash = cardClash(s, cid);                                                   // [REQ-12]
   const clashTag = clash.length ? `<span class="clash" title="${esc(clash.join('\n'))}">겹침</span>` : '';
   const tm = fmtTimes(timesOf(cid));
+  const upLbl = i === 0 ? '1순위로 올리기' : '순위 올리기';
   const acts = rank === 1
     ? `<button type="button" class="ib" data-act="edit" data-course="${cid}" data-slot="${s.id}" aria-label="수정" title="수정">${ic('edit')}</button>`
-    : `<button type="button" class="ib" data-act="move" data-dir="up" data-slot="${s.id}" data-i="${i}" ${i === 0 ? 'disabled' : ''} aria-label="순위 올리기" title="순위 올리기">${ic('up')}</button>
-       <button type="button" class="ib" data-act="move" data-dir="down" data-slot="${s.id}" data-i="${i}" ${i === s.alts.length - 1 ? 'disabled' : ''} aria-label="순위 내리기" title="순위 내리기">${ic('down')}</button>
+    : `<button type="button" class="ib" data-act="move" data-dir="up" data-slot="${s.id}" data-course="${cid}" data-i="${i}" aria-label="${upLbl}" title="${upLbl}">${ic('left')}</button>
+       <button type="button" class="ib" data-act="move" data-dir="down" data-slot="${s.id}" data-course="${cid}" data-i="${i}" ${i === s.alts.length - 1 ? 'disabled' : ''} aria-label="순위 내리기" title="순위 내리기">${ic('right')}</button>
        <button type="button" class="ib" data-act="edit" data-course="${cid}" data-slot="${s.id}" aria-label="수정" title="수정">${ic('edit')}</button>
        <button type="button" class="ib del" data-act="removeAlt" data-course="${cid}" data-slot="${s.id}" aria-label="빼기" title="이 칸에서 빼기">${ic('x')}</button>`;
-  return `<div class="rc ${rank === 1 ? 'primary' : ''} ${clash.length ? 'has-clash' : ''}">
+  return `<div class="rc ${rank === 1 ? 'primary' : ''} ${clash.length ? 'has-clash' : ''}" data-drag="card" data-slot="${s.id}" data-course="${cid}">
     <div class="rc-top">${badge}${rank === 1 ? '' : diffHtml(cid, s.primary)}${shared}${clashTag}</div>
-    <div class="c-name" title="${esc(nm(cid))}">${esc(nm(cid))}</div>
+    <div class="c-name" title="${esc(nm(cid))}">${nmH(cid)}</div>
     <div class="c-cr"><span class="num">${cr(cid)}</span>학점 <span class="c-tm ${tm ? '' : 'muted'}">· ${tm ? esc(tm) : '시간 없음'}</span></div>
     <div class="c-acts">${acts}</div></div>`;
+}
+
+// [REQ-21] 시간 입력칸 + [시간표에서 고르기] 버튼. 글자로 적어도 되고, 격자에서 끌어 골라도 된다
+function tmField(cls, value, ph, aria) {
+  return `<span class="${cls}"><input class="tm" type="text" name="ctime" maxlength="40" value="${esc(value)}" placeholder="${ph}" aria-label="${aria}">`
+    + `<button type="button" class="ib tp-btn" data-act="pickTime" aria-label="시간표에서 끌어서 고르기" aria-expanded="false" title="시간표에서 끌어서 고르기">${ic('grid')}</button></span>`;
 }
 
 function addSlotForm() {                               // ① 제목 오른쪽 '새 칸' [REQ-01][REQ-12]
   return `<form id="f-addPrimary" class="add-slot" data-form="addPrimary" data-key="addPrimary" autocomplete="off">
       <div class="form-row">
         <input class="grow" type="text" name="cname" maxlength="40" placeholder="새 칸의 1순위 과목명" aria-label="1순위 과목명">
+        <input class="sec" type="text" name="csec" maxlength="20" placeholder="예: 01 김교수" aria-label="분반·교수 (선택)">
         <input class="cr" type="text" name="ccredits" inputmode="numeric" placeholder="학점" aria-label="학점">
-        <input class="tm" type="text" name="ctime" maxlength="40" placeholder="시간 예: 월3-4 수3" aria-label="요일·교시 (선택)">
+        ${tmField('tm-wrap', '', '시간 예: 월3-4 수3', '요일·교시 (선택)')}
         <button class="btn btn-primary">${ic('plus')}칸 추가</button>
       </div>${errHtml('addPrimary')}
     </form>`;
+}
+
+const addBtn = (s, open) => `<button type="button" class="add-card" data-act="toggleAdd" data-slot="${s.id}" aria-expanded="${open}">${ic('plus')}<span>대안</span></button>`;
+/* 칸 균형: 줄마다 카드 자리 3개 + 오른쪽 끝 [+ 대안] 자리. 빈 카드 자리는 옅은 점선 [?bal=0 = 예전] */
+function balRoute(cards, add, arrow) {
+  const ghost = '<span class="ghost-card" aria-hidden="true"></span>';
+  const gap = '<span class="rc-gap" aria-hidden="true"></span>';
+  const rows = [];
+  for (let i = 0; i < Math.max(1, cards.length); i += COLS) rows.push(cards.slice(i, i + COLS));
+  return rows.map((row, r) => {
+    const cells = [...row];
+    while (cells.length < COLS) cells.push(ghost);
+    const line = cells.map((c, i) => (i === 0 ? c : (i < row.length ? arrow : gap) + c)).join('');
+    return line + (r === rows.length - 1 ? add : '<span class="add-gap" aria-hidden="true"></span>');
+  }).join('');
 }
 
 /* ① 계획 [REQ-01][REQ-02][REQ-03] */
@@ -739,26 +926,31 @@ function viewPlan() {
   const slots = S.slots.map((s, idx) => {
     const options = S.courses
       .filter((c) => c.id !== s.primary)
-      .map((c) => `<option value="${c.id}">${esc(c.name)} (${c.credits}학점) — ${esc(usageText(c.id))}</option>`).join('');
+      .map((c) => `<option value="${c.id}">${esc(nm(c.id))} · ${c.credits}학점 — ${esc(usageText(c.id))}</option>`).join('');
     const cards = [courseRow(s, s.primary, 1), ...s.alts.map((a, i) => courseRow(s, a, i + 2, i))];
     const range = slotCourses(s).map(cr);
     const lo = Math.min(...range); const hi = Math.max(...range);
     const open = ui.addOpen === s.id || !!ui.errors['altNew-' + s.id] || !!ui.errors['altOld-' + s.id];
-    return `<section class="slot" aria-label="칸 ${idx + 1}">
-      <div class="slot-side">
-        <span class="slot-no">칸 ${String(idx + 1).padStart(2, '0')}</span>
+    const n = S.slots.length;
+    return `<section class="slot" aria-label="칸 ${idx + 1}" data-slot="${s.id}">
+      <div class="slot-side" data-drag="slot">
+        <span class="slot-no">${ic('grip')}칸 ${String(idx + 1).padStart(2, '0')}</span>
         <span class="slot-meta"><span class="num">${lo === hi ? lo : `${lo}–${hi}`}</span>학점</span>
+        <span class="slot-acts">
+          <button type="button" class="ib" data-act="moveSlot" data-dir="up" data-slot="${s.id}" ${idx === 0 ? 'disabled' : ''} aria-label="칸 ${idx + 1} 위로 옮기기 (먼저 신청)" title="위로 (먼저 신청)">${ic('up')}</button>
+          <button type="button" class="ib" data-act="moveSlot" data-dir="down" data-slot="${s.id}" ${idx === n - 1 ? 'disabled' : ''} aria-label="칸 ${idx + 1} 아래로 옮기기" title="아래로">${ic('down')}</button>
+        </span>
         <button type="button" class="link-del" data-act="deleteSlot" data-slot="${s.id}">칸 삭제</button>
       </div>
-      <div class="route">${cards.join(arrow)}
-        <button type="button" class="add-card" data-act="toggleAdd" data-slot="${s.id}" aria-expanded="${open}">${ic('plus')}<span>대안</span></button>
+      <div class="route">${BAL ? balRoute(cards, addBtn(s, open), arrow) : cards.join(arrow) + addBtn(s, open)}
       </div>
       ${open ? `<div class="alt-forms">
         <form class="form-row" data-form="addAltNew" data-key="altNew-${s.id}" data-slot="${s.id}" autocomplete="off">
           <span class="lbl">새 과목</span>
           <input class="grow" type="text" name="cname" maxlength="40" placeholder="대안 과목명" aria-label="대안 과목명">
+          <input class="sec" type="text" name="csec" maxlength="20" placeholder="예: 01 김교수" aria-label="대안 분반·교수 (선택)">
           <input class="cr" type="text" name="ccredits" inputmode="numeric" placeholder="학점" aria-label="대안 학점">
-          <input class="tm" type="text" name="ctime" maxlength="40" placeholder="시간 예: 화5-6" aria-label="대안 요일·교시 (선택)">
+          ${tmField('tm-wrap', '', '시간 예: 화5-6', '대안 요일·교시 (선택)')}
           <button class="btn btn-sm">추가</button>
           ${errHtml('altNew-' + s.id)}
         </form>
@@ -772,7 +964,8 @@ function viewPlan() {
       </div>` : ''}
     </section>`;
   }).join('');
-  return `<div class="slots">${slots}</div>`;
+  const tip = `<p class="slots-tip">${ic('info')}<span><b>위 칸부터 신청합니다.</b> 칸은 왼쪽 칸 번호를, 과목은 카드를 끌어서 순서를 바꿀 수 있습니다. 화살표 버튼으로도 바꿀 수 있습니다.</span></p>`;
+  return `${tip}<div class="slots">${slots}</div>`;
 }
 
 /* 시간표 격자 [REQ-13] — blocks: [{ c: 과목 id, kind: 'prim' | 'fixed' | 'now' }] */
@@ -817,7 +1010,7 @@ function ttGrid(blocks, label) {
       h += `<div class="tb clash${pop('clash' + g.list.map((x) => x.b.c + when(x)).join())}" style="${pos(g)}" title="겹침: ${esc(g.list.map((x) => `${nm(x.b.c)} ${when(x)}`).join(', '))}"><em>겹침</em>${who}</div>`;
     } else {
       const x = g.list[0];
-      h += `<div class="tb ${x.b.kind}${pop(x.b.kind + x.b.c + when(x))}" style="${pos(g)}" title="${esc(nm(x.b.c))} ${when(x)}"><b>${esc(nm(x.b.c))}</b><small>${when(x)}</small></div>`;
+      h += `<div class="tb ${x.b.kind}${pop(x.b.kind + x.b.c + when(x))}" style="${pos(g)}" title="${esc(nm(x.b.c))} ${when(x)}"><b>${esc(course(x.b.c).name)}</b><small>${when(x)}</small></div>`;
     }
   });
   ttPrev[label] = now;
@@ -897,7 +1090,7 @@ function viewPre() {
 function viewDay() {
   if (!S.slots.length) return emptyView();
   const board = computeBoard();
-  const SKIP = { taken: '다른 칸에서 확정·성공, 건너뜀', closed: '닫힘, 건너뜀', failed: '실패', failedElsewhere: '다른 칸에서 실패, 건너뜀' };
+  const SKIP = { taken: '다른 칸에서 확정·성공, 건너뜀', sameSubj: '같은 과목 다른 분반 확정·성공, 건너뜀', closed: '닫힘, 건너뜀', failed: '실패', failedElsewhere: '다른 칸에서 실패, 건너뜀' };
   const skipText = (x) => (x.skip === 'clash' ? `${esc(nm(x.clashWith))}${josa(nm(x.clashWith), '과', '와')} 시간 겹침, 건너뜀` : SKIP[x.skip]);
   const cards = board.map((b) => {
     const side = (tag) => `<div class="b-side"><span class="slot-no">칸 ${String(b.idx + 1).padStart(2, '0')}</span>${tag}</div>`;
@@ -905,19 +1098,19 @@ function viewDay() {
     const from = `<span class="b-from">1순위 ${esc(nm(b.slot.primary))}</span>`;
     if (b.state === 'pre') {
       return `<section class="brow is-done" aria-label="칸 ${b.idx + 1}">${side('<span class="tag done">확정</span>')}
-        <div class="result-line"><b>${esc(nm(b.course))}</b> ${b.credits}학점 · 사전수강신청에서 확정 ${b.course === b.slot.primary ? '' : from}</div><span></span></section>`;
+        <div class="result-line"><b>${nmH(b.course)}</b> ${b.credits}학점 · 사전수강신청에서 확정 ${b.course === b.slot.primary ? '' : from}</div><span></span></section>`;
     }
     if (b.state === 'success') {
       const d = b.credits - cr(b.slot.primary);
       const dTxt = b.course === b.slot.primary || d === 0 ? '' : ` <span class="muted small">(1순위 대비 ${d > 0 ? '+' + d : '−' + -d}학점)</span>`;
       return `<section class="brow is-done" aria-label="칸 ${b.idx + 1}">${side('<span class="tag done">성공</span>')}
-        <div class="result-line"><b>${esc(nm(b.course))}</b> ${b.credits}학점 신청 성공${dTxt} ${b.course === b.slot.primary ? '' : from}</div>${undo}</section>`;
+        <div class="result-line"><b>${nmH(b.course)}</b> ${b.credits}학점 신청 성공${dTxt} ${b.course === b.slot.primary ? '' : from}</div>${undo}</section>`;
     }
     const seq = `<ol class="seq">${b.items.map((x) => {
       const isNow = b.cur && x.c === b.cur.c;
       const cls = isNow ? 'is-now' : x.skip === 'failed' ? 'is-fail' : x.skip ? 'is-skip' : '';
       const st = isNow ? '지금 신청' : x.skip ? skipText(x) : '대기';
-      return `<li class="${cls}"><span class="r">${x.rank}순위</span><span class="nm">${esc(nm(x.c))} (${cr(x.c)})</span><span class="st">${st}${!x.skip && !isNow ? ' · ' + esc(preInfo(x.c)) : ''}</span></li>`;
+      return `<li class="${cls}"><span class="r">${x.rank}순위</span><span class="nm">${nmH(x.c)} (${cr(x.c)})</span><span class="st">${st}${!x.skip && !isNow ? ' · ' + esc(preInfo(x.c)) : ''}</span></li>`;
     }).join('')}</ol>`;
     if (b.state === 'none') {
       const why = b.allFailed ? '신청한 과목이 모두 실패했습니다.' : '더 신청할 수 있는 과목이 없습니다.';
@@ -926,9 +1119,9 @@ function viewDay() {
     }
     const tm = fmtTimes(timesOf(b.cur.c));
     const warns = b.warns.length ? `<ul class="warns">${b.warns.map((w) => `<li>${ic('alert')}<span>${esc(w)}</span></li>`).join('')}</ul>` : '';
-    return `<section class="brow is-active" aria-label="칸 ${b.idx + 1}">${side('<span class="tag active">신청 중</span>')}
+    return `<section class="brow is-active${b.order === 1 ? ' is-first' : ''}" aria-label="칸 ${b.idx + 1}">${side(`<span class="tag active">${b.order === 1 ? '먼저 신청' : `${b.order}번째 신청`}</span>`)}
       <div>
-        <div class="now"><span class="what"><span class="now-lbl">지금 신청</span><b>${esc(nm(b.cur.c))}</b> ${cr(b.cur.c)}학점${tm ? ' · ' + esc(tm) : ''} · ${esc(preInfo(b.cur.c))}</span>
+        <div class="now"><span class="what"><span class="now-lbl">지금 신청</span><b>${nmH(b.cur.c)}</b> ${cr(b.cur.c)}학점${tm ? ' · ' + esc(tm) : ''} · ${esc(preInfo(b.cur.c))}</span>
           <span class="acts">
             <button type="button" class="btn btn-ok" data-act="check" data-result="success" data-slot="${b.slot.id}" data-course="${b.cur.c}">${ic('check')}성공</button>
             <button type="button" class="btn btn-fail" data-act="check" data-result="fail" data-slot="${b.slot.id}" data-course="${b.cur.c}">${ic('x')}실패</button>
@@ -962,12 +1155,12 @@ function viewDay() {
 
 /* ───────── 알림 ───────── */
 let toastTimer;
-function toast(msg) {
+function toast(msg, ms = 2200) {
   const t = $('#toast');
   t.textContent = msg;
   t.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+  toastTimer = setTimeout(() => t.classList.remove('show'), ms);
 }
 
 /* ───────── 이벤트 연결 ───────── */
@@ -1000,6 +1193,433 @@ window.addEventListener('storage', (e) => {        // 다른 탭에서 바뀐 �
   if (e.key === KEY) { load(); render(); }
 });
 
+/* ───────── 시간표에서 끌어서 시간 고르기 [REQ-21] ─────────
+ * 시간 입력칸 옆 버튼을 누르면 월~토 × 1~12교시 격자가 열린다.
+ * 칸을 누르거나 끌면 칠해지고(칠한 칸에서 시작하면 지워진다), 입력칸 글자가 바로 바뀐다.
+ * 다른 칸의 1순위 과목 시간은 옅게 보여 겹치지 않게 고를 수 있다. 글자로 고쳐도 격자가 따라간다. */
+const tp = { form: null, sel: new Set(), paint: null, pid: null };
+const tkey = (d, p) => `${d}-${p}`;
+function tpFromInput(f) {
+  const set = new Set();
+  try { parseTimes(f.elements.ctime.value).forEach((t) => { for (let p = t.s; p <= t.e; p += 1) set.add(tkey(t.d, p)); }); } catch (e) { /* 틀린 글자는 격자를 비운 채 둔다 */ }
+  return set;
+}
+function tpToInput() {
+  const list = [...tp.sel].map((k) => { const [d, p] = k.split('-').map(Number); return { d, s: p, e: p }; });
+  tp.form.elements.ctime.value = fmtTimes(normTimes(list));
+}
+function tpBusy(f) {                                  // 다른 칸 1순위 과목이 쓰는 시간 (수정 중인 과목은 뺀다)
+  const self = f.dataset.course;
+  const own = f.dataset.slot;                         // 대안 입력줄이면 같은 칸의 1순위는 겹쳐도 된다
+  const busy = new Map();
+  S.slots.forEach((s) => {
+    if (s.primary === self || s.id === own || !course(s.primary)) return;
+    timesOf(s.primary).forEach((t) => { for (let p = t.s; p <= t.e; p += 1) busy.set(tkey(t.d, p), nm(s.primary)); });
+  });
+  return busy;
+}
+function tpClose() {
+  if (!tp.form) return;
+  const box = $('.tpick', tp.form);
+  if (box) box.remove();
+  const b = $('.tp-btn', tp.form);
+  if (b) b.setAttribute('aria-expanded', 'false');
+  tp.form = null;
+}
+function tpDraw() {
+  const box = $('.tpick', tp.form);
+  if (!box) return;
+  box.querySelectorAll('.tp-c').forEach((c) => c.classList.toggle('on', tp.sel.has(c.dataset.k)));
+  const v = tp.form.elements.ctime.value;
+  $('.tp-now', box).textContent = v || '고른 시간 없음';
+}
+function tpOpen(f) {
+  tpClose();
+  tp.form = f;
+  tp.sel = tpFromInput(f);
+  const busy = tpBusy(f);
+  let h = '<div class="tp-grid" role="grid" aria-label="요일·교시 격자"><span></span>';
+  DAYS.forEach((d) => { h += `<span class="tp-h">${d}</span>`; });
+  for (let p = 1; p <= MAX_PERIOD; p += 1) {
+    h += `<span class="tp-p">${p}</span>`;
+    for (let d = 0; d < DAYS.length; d += 1) {
+      const k = tkey(d, p);
+      const b = busy.get(k);
+      h += `<span class="tp-c${b ? ' busy' : ''}" data-k="${k}"${b ? ` title="1순위 ${esc(b)}"` : ''}></span>`;
+    }
+  }
+  h += '</div>';
+  const box = document.createElement('div');
+  box.className = 'tpick';
+  box.innerHTML = `<p class="tp-tip">누르거나 끌어서 고르세요. <span class="tp-lg busy"></span>다른 칸 1순위 시간 <span class="tp-lg clash"></span>겹침</p>${h}
+    <div class="tp-foot"><span class="tp-now"></span><button type="button" class="btn btn-sm btn-ghost" data-tp="clear">지우기</button><button type="button" class="btn btn-sm btn-primary" data-tp="done">완료</button></div>`;
+  f.appendChild(box);
+  $('.tp-btn', f).setAttribute('aria-expanded', 'true');
+  tpDraw();
+  box.scrollIntoView({ block: 'nearest' });           // 아래쪽 칸에서 열어도 격자가 다 보이게
+}
+actions.pickTime = (btn) => {
+  const f = btn.closest('form');
+  if (tp.form === f) tpClose(); else tpOpen(f);
+};
+document.addEventListener('pointerdown', (e) => {
+  const c = e.target.closest('.tpick .tp-c');
+  if (!c || e.button !== 0) return;
+  e.preventDefault();
+  tp.paint = !tp.sel.has(c.dataset.k);              // 빈 칸에서 시작하면 칠하고, 칠한 칸에서 시작하면 지운다
+  tp.pid = e.pointerId;
+  if (tp.paint) tp.sel.add(c.dataset.k); else tp.sel.delete(c.dataset.k);
+  tpToInput(); tpDraw();
+});
+document.addEventListener('pointermove', (e) => {
+  if (tp.paint == null || e.pointerId !== tp.pid) return;
+  const el = document.elementFromPoint(e.clientX, e.clientY);
+  const c = el && el.closest('.tpick .tp-c');
+  if (!c || !tp.form || !tp.form.contains(c)) return;
+  const k = c.dataset.k;
+  if (tp.paint === tp.sel.has(k)) return;
+  if (tp.paint) tp.sel.add(k); else tp.sel.delete(k);
+  tpToInput(); tpDraw();
+});
+const tpStop = () => { tp.paint = null; tp.pid = null; };
+document.addEventListener('pointerup', tpStop);
+document.addEventListener('pointercancel', tpStop);
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('.tpick [data-tp]');
+  if (b) {
+    if (b.dataset.tp === 'clear') { tp.sel.clear(); tpToInput(); tpDraw(); } else { const f = tp.form; tpClose(); if (f) f.elements.ctime.focus(); }
+    return;
+  }
+  if (tp.form && !tp.form.contains(e.target)) tpClose();   // 바깥을 누르면 닫는다 (고른 시간은 입력칸에 남는다)
+});
+document.addEventListener('input', (e) => {           // 글자로 고치면 격자가 따라간다
+  if (tp.form && e.target === tp.form.elements.ctime) { tp.sel = tpFromInput(tp.form); tpDraw(); }
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && tp.form) { e.stopPropagation(); tpClose(); } }, true);
+
+/* ───────── 끌어서 순서 바꾸기 [REQ-20][REQ-02] ─────────
+ * 칸: 왼쪽 칸 번호 부분을 위아래로 끈다 → 칸 순서(= 신청 순서)
+ * 과목: 칸 안의 카드를 좌우로 끈다 → 순위 (맨 앞에 놓으면 1순위)
+ * 버튼(화살표)으로도 똑같이 바꿀 수 있다 (키보드·터치) */
+let drag = null;
+let settling = null;                                 // 내려앉는 중이면 {t, fn}: 그 사이 다시 잡으면 바로 마무리하고 새로 잡는다
+const zoomOf = () => parseFloat(document.documentElement.style.zoom) || 1;
+const DRAG_MS = 200;
+// 끝난 뒤 각 자리의 위치(칸 = 높이를 쌓아서, 카드 = 처음 카드들이 있던 자리 그대로)
+function dragTargets(d, order) {
+  const z = zoomOf();
+  if (d.kind === 'slot') {
+    const gap = d.home.length > 1 ? d.home[1].top - d.home[0].bottom : 12;
+    let top = d.home[0].top;
+    return order.map((el) => { const r = d.home[d.items.indexOf(el)]; const t = { left: r.left, top, width: r.width, height: r.height }; top += r.height + gap; return t; });
+  }
+  return order.map((el, j) => d.home[j]);
+}
+function dragOrder(d) {
+  const o = [...d.others];
+  o.splice(d.to, 0, d.el);
+  return o;
+}
+// 좌표는 모두 담는 상자(칸 목록·카드 줄) 기준으로 잰다 → 끄는 중에 화면이 굴러도 자리가 어긋나지 않는다
+function dragLocal(d, x, y) { const r = d.host.getBoundingClientRect(); return { x: x - r.left, y: y - r.top }; }
+function dragIndex(d, x, y) {
+  const p = dragLocal(d, x, y);
+  x = p.x; y = p.y;
+  if (d.kind === 'slot') {
+    const c = d.home[d.items.indexOf(d.el)];
+    const mid = c.top + c.height / 2 + (y - d.l0.y);
+    return d.others.filter((o) => { const r = d.home[d.items.indexOf(o)]; return mid > r.top + r.height / 2; }).length;
+  }
+  let best = 0; let bd = Infinity;                   // 카드: 포인터에서 가장 가까운 자리
+  d.home.forEach((r, j) => { const dd = Math.hypot(x - (r.left + r.width / 2), y - (r.top + r.height / 2)); if (dd < bd) { bd = dd; best = j; } });
+  return best;
+}
+function dragBlocked(d) {                            // 1순위로 못 올라가는 카드면 놓을 자리를 빨갛게 [E-16][E-17]
+  if (d.kind !== 'card' || d.to !== 0) return '';
+  const s = slotById(d.el.dataset.slot);
+  const me = d.el.dataset.course;
+  if (!s || me === s.primary) return '';
+  if (usage(me).some((u) => u.slot !== s)) return '다른 칸에도 있어 1순위 불가';
+  return primarySubjClash(course(me).name, s) ? '같은 과목 분반이 1순위' : '';
+}
+function dragLayout(d) {
+  const z = zoomOf();
+  const order = dragOrder(d);
+  const tg = dragTargets(d, order);
+  order.forEach((el, j) => {
+    if (el !== d.el) {
+      const h = d.home[d.items.indexOf(el)];
+      el.style.transform = `translate(${Math.round((tg[j].left - h.left) / z)}px, ${Math.round((tg[j].top - h.top) / z)}px)`;
+    }
+    if (d.kind === 'card') {                         // 바뀔 순위를 미리 보여 준다
+      const b = el.querySelector('.rank');
+      if (b) { b.textContent = `${j + 1}순위`; b.classList.toggle('r1', j === 0); }
+    } else {
+      const n = el.querySelector('.slot-no');
+      if (n && n.lastChild) n.lastChild.textContent = `칸 ${String(j + 1).padStart(2, '0')}`;
+    }
+  });
+  const t = tg[d.to];
+  const why = dragBlocked(d);
+  Object.assign(d.ph.style, { left: `${Math.round(t.left / z - d.bl)}px`, top: `${Math.round(t.top / z - d.bt)}px`, width: `${Math.round(t.width / z)}px`, height: `${Math.round(t.height / z)}px` });
+  d.ph.classList.toggle('no', !!why);
+  d.ph.dataset.why = why;
+  d.el.classList.toggle('no', !!why);                // 끌고 있는 카드에도 빨간 테와 이유 말풍선
+  d.el.dataset.why = why;
+  if (why) { const b = d.el.querySelector('.rank'); if (b) { b.textContent = '1순위 불가'; b.classList.remove('r1'); } }
+  d.target = t;
+}
+document.addEventListener('pointerdown', (e) => {
+  if (e.button !== 0 || drag) return;
+  let tgt = e.target;
+  if (settling) {                                    // 바로 앞 끌기가 내려앉는 중 → 지금 끝내고(다시 그림) 손 아래 것을 잡는다
+    const st = settling; clearTimeout(st.t); st.fn();
+    document.getAnimations().forEach((a) => { try { a.finish(); } catch (er) { /* 무시 */ } }); // 새 자리로 옮긴 뒤에 손 아래를 본다
+    tgt = document.elementFromPoint(e.clientX, e.clientY);
+    if (!tgt) return;
+  }
+  if (tgt.closest('button, input, select, textarea, a, form')) return;
+  const h = tgt.closest('[data-drag]');
+  if (!h) return;
+  const kind = h.dataset.drag;
+  const el = kind === 'slot' ? h.closest('.slot') : h;
+  if (!el || !el.parentElement) return;
+  const sel = kind === 'slot' ? '.slot' : '.rc[data-drag]';
+  const items = [...el.parentElement.children].filter((x) => x.matches(sel));
+  if (items.length < 2) return;
+  drag = { kind, el, items, others: items.filter((x) => x !== el), x0: e.clientX, y0: e.clientY, on: false, to: null, pid: e.pointerId };
+});
+document.addEventListener('pointermove', (e) => {
+  if (!drag || e.pointerId !== drag.pid) return;
+  const d = drag;
+  const dx = e.clientX - d.x0; const dy = e.clientY - d.y0;
+  if (!d.on) {
+    if (Math.hypot(dx, dy) < 6) return;
+    d.on = true;
+    document.getAnimations().forEach((a) => { try { a.finish(); } catch (er) { /* 무시 */ } }); // 앞 움직임이 덜 끝난 채로 재면 자리가 틀어진다
+    d.host = d.el.parentElement;
+    d.host.classList.add('drag-host');
+    const hs = getComputedStyle(d.host);
+    d.bl = parseFloat(hs.borderLeftWidth) || 0;
+    d.bt = parseFloat(hs.borderTopWidth) || 0;
+    const hr = d.host.getBoundingClientRect();
+    d.home = d.items.map((x) => { const r = x.getBoundingClientRect(); return { left: r.left - hr.left, top: r.top - hr.top, width: r.width, height: r.height, bottom: r.bottom - hr.top }; }); // 움직이기 전 자리
+    d.l0 = { x: d.x0 - hr.left, y: d.y0 - hr.top };
+    try { d.el.setPointerCapture(d.pid); } catch (er) { /* 무시 */ }
+    d.from = d.items.indexOf(d.el);
+    d.to = d.from;
+    d.ph = document.createElement('div');            // 놓일 자리 (점선 틀)
+    d.ph.className = `drop-ph ph-${d.kind}`;
+    d.host.appendChild(d.ph);
+    d.items.forEach((x) => x.classList.add('drag-item'));
+    d.el.classList.add('dragging');
+    document.body.classList.add('is-dragging');
+    dragLayout(d);
+  }
+  e.preventDefault();
+  const z = zoomOf();
+  const p = dragLocal(d, e.clientX, e.clientY);
+  const mx = Math.round((p.x - d.l0.x) / z); const my = Math.round((p.y - d.l0.y) / z);
+  d.el.style.transform = d.kind === 'slot' ? `translateY(${my}px) scale(1.01)` : `translate(${mx}px, ${my}px) scale(1.03)`;
+  const to = dragIndex(d, e.clientX, e.clientY);
+  if (to !== d.to) { d.to = to; dragLayout(d); }
+});
+function dragEnd(e, cancel) {
+  if (!drag || (e && e.pointerId !== drag.pid)) return;
+  const d = drag;
+  drag = null;
+  if (!d.on) return;
+  const z = zoomOf();
+  const keep = !cancel && d.to != null && d.to !== d.from && !d.ph.classList.contains('no');
+  d.el.classList.add('settle');
+  if (keep) {                                        // 놓일 자리로 내려앉는다
+    const h = d.home[d.from];
+    d.el.style.transform = `translate(${Math.round((d.target.left - h.left) / z)}px, ${Math.round((d.target.top - h.top) / z)}px)`;
+  } else {                                           // 제자리로 돌아간다
+    d.items.forEach((x) => { x.style.transform = ''; });
+  }
+  d.ph.classList.add('out');
+  const blockedWhy = !cancel && d.ph.classList.contains('no');
+  const fn = () => {
+    settling = null;
+    d.ph.remove();
+    d.host.classList.remove('drag-host');
+    document.body.classList.remove('is-dragging');
+    if (!keep) {
+      render();                                      // 미리 바꿔 둔 순위 글자도 되돌린다
+      if (blockedWhy) {                              // 막힌 이유는 원래 알림 그대로 [E-16][E-17]
+        const ids = d.others.map((x) => x.dataset.course); ids.splice(d.to, 0, d.el.dataset.course);
+        reorderSlot(slotById(d.el.dataset.slot), ids, d.el.dataset.course);
+      }
+      return;
+    }
+    const ids = d.others.map((x) => (d.kind === 'slot' ? x.dataset.slot : x.dataset.course));
+    const me = d.kind === 'slot' ? d.el.dataset.slot : d.el.dataset.course;
+    ids.splice(d.to, 0, me);
+    if (d.kind === 'slot') reorderSlots(ids, me);
+    else reorderSlot(slotById(d.el.dataset.slot), ids, me);
+  };
+  if (motion.on) settling = { t: setTimeout(fn, DRAG_MS), fn }; else fn();
+}
+document.addEventListener('pointerup', (e) => dragEnd(e, false));
+document.addEventListener('pointercancel', (e) => dragEnd(e, true));
+window.addEventListener('blur', () => { if (drag) dragEnd(null, true); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && drag) dragEnd(null, true); });
+
+/* ───────── 사용 방법 [ADJ-9] ─────────
+ * 머리의 [사용 방법]으로 연다. 처음 들어온 사람(입력이 비어 있고 한 번도 닫은 적 없음)에게는 저절로 한 번 열린다.
+ * [예시로 채워 보기]는 과목 6개·칸 3개를 넣어 바로 눌러 볼 수 있게 한다 (입력이 있으면 먼저 묻는다). */
+const HELP_SEEN = 'sugang-planb-help-seen';
+function helpOpen() { const d = $('#help'); if (d && !d.open) d.showModal(); }
+function helpClose() {
+  const d = $('#help');
+  if (d && d.open) d.close();
+  try { localStorage.setItem(HELP_SEEN, '1'); } catch (e) { /* 저장 불가여도 닫기는 된다 */ }
+}
+function sampleState() {
+  const C = (id, name, sec, credits, times) => ({ id, name, sec, credits, times });
+  const T = (d, s, e) => ({ d, s, e });
+  const st = emptyState();
+  st.maxCredits = 18;
+  st.courses = [
+    C('cx1', '컴퓨팅사고', '01 김교수', 3, [T(0, 1, 2), T(2, 1, 1)]),
+    C('cx2', '컴퓨팅사고', '02 이교수', 3, [T(1, 3, 4), T(3, 3, 3)]),
+    C('cx3', '데이터와 사회', '', 3, [T(3, 3, 4), T(4, 3, 4)]),
+    C('cx4', '영어회화', '', 3, [T(1, 1, 2), T(3, 1, 1)]),
+    C('cx5', '영어작문', '', 3, [T(0, 5, 6), T(2, 5, 5)]),
+    C('cx6', '심리학개론', '', 3, [T(3, 6, 7), T(4, 6, 6)]),
+  ];
+  st.slots = [
+    { id: 'sx1', primary: 'cx1', alts: ['cx2', 'cx3'] },
+    { id: 'sx2', primary: 'cx4', alts: ['cx5'] },
+    { id: 'sx3', primary: 'cx6', alts: [] },
+  ];
+  return st;
+}
+function loadSample() {
+  if (S.courses.length && !window.confirm('지금 입력한 내용이 예시로 바뀝니다. 되돌릴 수 없습니다.\n예시로 채울까요?')) return;
+  S = sampleState();
+  S.lastTab = 'plan';
+  helpClose();
+  commit('예시를 넣었습니다. 카드를 끌거나 04 단계에서 [성공]·[실패]를 눌러 보세요.');
+}
+$('#helpBtn').addEventListener('click', helpOpen);
+$('#help').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-help]');
+  if (b) { if (b.dataset.help === 'sample') loadSample(); else if (b.dataset.help === 'tour') tourStart(); else helpClose(); return; }
+  if (e.target === e.currentTarget) helpClose();       // 바깥(어두운 곳)을 누르면 닫는다
+});
+$('#help').addEventListener('cancel', () => { try { localStorage.setItem(HELP_SEEN, '1'); } catch (e) { /* 무시 */ } });
+
+/* ───────── 화면에서 하나씩 보기 (둘러보기) [ADJ-9] ─────────
+ * 실제 화면의 버튼·칸을 차례로 밝게 비추고 옆에 설명을 띄운다. 단계가 바뀌면 그 탭으로 직접 넘어간다.
+ * 입력이 비어 있으면 예시를 넣고 시작한다. 대상이 없는 장면은 건너뛴다. [→]/Enter 다음, [←] 이전, Esc 끝. */
+const TOUR = [
+  { tab: 'plan', sel: '.tabs', title: '네 단계로 씁니다', text: '01 계획 → 02 예비함 점검 → 03 사전 결과 → 04 본 수강신청. 수강신청 일정 순서 그대로입니다.' },
+  { tab: 'plan', sel: '#f-addPrimary', title: '1순위 과목 넣기', text: '꼭 들어야 할 과목을 넣으면 칸이 하나 생깁니다. 같은 과목이라도 교수가 다르면 분반·교수 칸에 적어 따로 넣을 수 있습니다.' },
+  { tab: 'plan', sel: '#f-addPrimary .tp-btn', title: '시간은 끌어서 고르기', text: '"월3-4 수3"처럼 적어도 되고, 이 버튼을 눌러 시간표에서 끌어 골라도 됩니다. 다른 1순위와 겹치는 칸은 빨갛게 보입니다.' },
+  { tab: 'plan', sel: '.slot .slot-side', title: '위 칸부터 신청합니다', text: '칸 순서가 곧 신청 순서입니다. 놓치면 안 되는 과목을 위로 — 칸 번호를 끌거나 ↑↓ 버튼으로 옮깁니다.' },
+  { tab: 'plan', sel: '.slot .rc[data-drag="card"]', nth: 1, alt: '.slot .add-card', title: '실패하면 다음 카드', text: '1순위가 막히면 오른쪽 카드를 차례로 신청합니다. 카드를 좌우로 끌거나 ←→ 버튼으로 순위를 바꿉니다.' },
+  { tab: 'plan', sel: '.slot .add-card', title: '대안 붙이기', text: '[+ 대안]으로 새 과목을 붙이거나, 이미 넣은 과목을 골라 붙입니다.' },
+  { tab: 'plan', sel: '.panel', title: '학점은 저절로 계산', text: '계획 학점, 대안으로 바뀌었을 때 학점, 확정 학점과 최대 학점 초과 여부가 늘 여기 보입니다.' },
+  { tab: 'basket', sel: '#main .tt', alt: '#main', title: '02 예비함 점검', text: '1순위 시간표와 겹치는 시간, 결과에 따라 달라지는 학점 범위, 예비수강신청함(15강좌)에 담을 과목을 확인합니다.' },
+  { tab: 'pre', sel: '.pre-row', alt: '#main', title: '03 사전 결과 넣기', text: '사전수강신청 결과를 과목마다 고릅니다. 닫힌 과목은 04에서 저절로 건너뜁니다.' },
+  { tab: 'day', sel: '.btn-ok', up: '.brow', alt: '#main', title: '04 본 수강신청', text: '위에서부터 신청하고 [성공]·[실패]를 누르세요. 실패하면 다음에 신청할 과목이, 성공하면 확정 학점과 시간표가 바로 바뀝니다.' },
+  { tab: 'plan', sel: '#helpBtn', title: '다시 보고 싶을 때', text: '[사용 방법]에서 언제든 다시 볼 수 있습니다. 입력은 이 브라우저에 자동 저장됩니다.' },
+];
+const tour = { i: -1, home: 'plan', el: null };
+function tourTarget(st) {
+  let el = st.nth ? document.querySelectorAll(st.sel)[st.nth] : $(st.sel);
+  if (el && st.up) el = el.closest(st.up) || el;
+  if (!el && st.alt) el = $(st.alt);
+  return el;
+}
+function tourPlace() {
+  if (tour.i < 0 || !tour.el) return;
+  const z = zoomOf();
+  const r = tour.el.getBoundingClientRect();
+  const pad = 6;
+  const vw = window.innerWidth / z;
+  const vh = window.innerHeight / z;
+  const top = Math.max(4, r.top / z - pad);
+  const left = Math.max(4, r.left / z - pad);
+  const w = Math.min(vw - left - 4, r.width / z + pad * 2);
+  const h = Math.min(vh - top - 4, r.height / z + pad * 2);
+  const hole = $('.tour-hole');
+  Object.assign(hole.style, { top: `${top}px`, left: `${left}px`, width: `${w}px`, height: `${h}px` });
+  const card = $('.tour-card');
+  const cw = card.offsetWidth;
+  const ch = card.offsetHeight;
+  let ct = top + h + 12;
+  if (ct + ch > vh - 8) ct = top - ch - 12;                    // 아래 자리가 없으면 위에
+  if (ct < 8) ct = Math.min(vh - ch - 8, Math.max(8, top + 12)); // 위도 없으면(큰 영역) 안쪽 위에
+  const cl = Math.min(vw - cw - 12, Math.max(12, left));
+  Object.assign(card.style, { top: `${ct}px`, left: `${cl}px` });
+}
+function tourShow(i) {
+  if (i < 0) return;
+  if (i >= TOUR.length) { tourEnd(); return; }
+  const st = TOUR[i];
+  if (S.lastTab !== st.tab) { S.lastTab = st.tab; ui.editing = null; ui.addOpen = null; render(); }
+  const el = tourTarget(st);
+  if (!el) { tourShow(i + (i >= tour.i ? 1 : -1)); return; }   // 대상이 없으면 그 방향으로 건너뜀
+  tour.i = i;
+  tour.el = el;
+  el.scrollIntoView({ block: 'center' });            // 설명 카드가 들어갈 자리가 남도록 가운데로
+  const card = $('.tour-card');
+  $('.tour-no', card).textContent = `${i + 1} / ${TOUR.length}`;
+  $('.tour-title', card).textContent = st.title;
+  $('.tour-text', card).textContent = st.text;
+  $('[data-tour="prev"]', card).disabled = i === 0;
+  $('[data-tour="next"]', card).textContent = i === TOUR.length - 1 ? '끝' : '다음 →';
+  requestAnimationFrame(tourPlace);
+  setTimeout(tourPlace, 420);                         // 탭이 바뀌며 나타나는 움직임이 끝난 뒤 한 번 더 맞춘다
+  $('[data-tour="next"]', card).focus({ preventScroll: true });
+}
+function tourStart() {
+  helpClose();
+  tour.home = S.lastTab;
+  if (!S.courses.length) { S = sampleState(); S.lastTab = 'plan'; save(); render(); toast('예시를 넣고 보여 드립니다. 다 본 뒤 [전체 초기화]로 지울 수 있습니다.', 4000); }
+  let box = $('.tour');
+  if (!box) {
+    box = document.createElement('div');
+    box.className = 'tour';
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-modal', 'true');
+    box.setAttribute('aria-label', '화면 둘러보기');
+    box.innerHTML = `<div class="tour-hole"></div><div class="tour-card"><p class="tour-no"></p><h3 class="tour-title"></h3><p class="tour-text"></p>
+      <div class="tour-foot"><button type="button" class="tour-skip" data-tour="end">그만 보기</button><span></span>
+      <button type="button" class="btn btn-sm btn-ghost" data-tour="prev">← 이전</button><button type="button" class="btn btn-sm btn-primary" data-tour="next">다음 →</button></div></div>`;
+    document.body.appendChild(box);
+    box.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-tour]');
+      if (!b) return;
+      if (b.dataset.tour === 'next') tourShow(tour.i + 1);
+      else if (b.dataset.tour === 'prev') tourShow(tour.i - 1);
+      else tourEnd();
+    });
+  }
+  box.hidden = false;
+  tour.i = 0;
+  tourShow(0);
+}
+function tourEnd() {
+  const box = $('.tour');
+  if (box) box.hidden = true;
+  tour.i = -1;
+  tour.el = null;
+  S.lastTab = 'plan';
+  commit();
+}
+window.addEventListener('resize', () => requestAnimationFrame(tourPlace));
+document.addEventListener('scroll', () => requestAnimationFrame(tourPlace), true);
+document.addEventListener('keydown', (e) => {
+  if (tour.i < 0) return;
+  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); tourEnd(); }
+  else if (e.key === 'ArrowRight') { e.preventDefault(); tourShow(tour.i + 1); }
+  else if (e.key === 'ArrowLeft') { e.preventDefault(); tourShow(tour.i - 1); }
+}, true);
+
 /* ───────── 시작 ───────── */
 /* 넓은 화면에서는 화면 크기에 맞춰 전체를 키운다 (?fit=0 = 예전처럼 원래 크기) */
 function fitScreen() {
@@ -1009,5 +1629,8 @@ function fitScreen() {
 }
 window.addEventListener('resize', fitScreen);
 fitScreen();
+document.body.classList.toggle('bal', BAL);
+document.body.classList.toggle('still', !motion.on);
 load();
 render();
+try { if (!S.courses.length && !localStorage.getItem(HELP_SEEN)) helpOpen(); } catch (e) { /* 저장소를 못 읽으면 저절로 열지 않는다 */ }
