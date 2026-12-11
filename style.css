@@ -549,3 +549,64 @@ form[data-form] { position: relative; }
 .bk2 .basket li { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 8px; padding: 5px 0; flex-wrap: nowrap; }
 .bk2 .basket li > span:nth-child(2) { min-width: 0; line-height: 1.35; }
 .bk2 .basket .where { white-space: nowrap; }
+/* 대안 입력줄 ALT2 (12-11): 머리줄(무엇을 하는지·몇 순위·닫기) + 두 탭 + 한 번에 한 가지 방법 */
+.alt-forms.alt2 { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 12px 14px; }
+.alt2 .alt-head { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; }
+.alt2 .alt-title { font-weight: 800; font-size: 14px; }
+.alt2 .alt-title .muted { font-weight: 600; font-size: 12.5px; }
+.alt2 .alt-tabs { display: inline-flex; gap: 2px; padding: 3px; border-radius: 10px; background: rgba(31, 42, 36, .06); }
+.alt2 .alt-tab { border: 0; background: transparent; padding: 5px 12px; border-radius: 8px; font: inherit; font-size: 13px; font-weight: 700; color: var(--ink-2); cursor: pointer; }
+.alt2 .alt-tab.on { background: #fff; color: var(--green); box-shadow: 0 1px 0 rgba(31, 42, 36, .12), 0 0 0 1px var(--line); }
+.alt2 .alt-tab .cnt { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; margin-left: 2px; border-radius: 9px; background: var(--green-soft); color: var(--green); font-size: 11.5px; }
+.alt2 .alt-close { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; }
+.alt2 .alt-close .i { width: 14px; height: 14px; }
+.alt-forms.alt2 form.alt-new[data-form] { display: grid; grid-template-columns: minmax(0, 1fr) 128px 60px 190px auto; gap: 6px 8px; align-items: center; }
+.alt-forms.alt2 form.alt-new[data-form] .tm-wrap { grid-column: auto; }
+.alt-forms.alt2 form.alt-new[data-form] .btn { grid-column: auto; }
+.alt-forms.alt2 form.alt-new[data-form] .sec, .alt-forms.alt2 form.alt-new[data-form] .cr, .alt-forms.alt2 form.alt-new[data-form] .tm-wrap { width: 100%; }
+.alt-forms.alt2 form.alt-new[data-form] .btn { display: inline-flex; align-items: center; gap: 4px; }
+.alt-forms.alt2 form.alt-new[data-form] .btn .i { width: 14px; height: 14px; }
+.alt-forms.alt2 form.alt-new[data-form] .err { grid-column: 1 / -1; }
+.alt2 .alt-hint { margin: -2px 0 0; font-size: 12.5px; color: var(--ink-3); }
+.alt2 .alt-hint b { color: var(--ink-2); }
+.alt2 .pick-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+.alt2 .pick { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "n a" "m a" "w a"; gap: 1px 10px; align-items: center; text-align: left; padding: 8px 10px; border: 1.5px solid var(--line-2); border-radius: 10px; background: #fff; font: inherit; color: var(--ink); cursor: pointer; transition: border-color .15s, background .15s, transform .15s; }
+.alt2 .pick:hover:not([disabled]) { border-color: var(--green); background: var(--green-soft); transform: translateY(-1px); }
+.alt2 .pick .pk-name { grid-area: n; font-weight: 800; font-size: 13.5px; min-width: 0; }
+.alt2 .pick .pk-meta { grid-area: m; font-size: 12px; color: var(--ink-2); }
+.alt2 .pick .pk-where { grid-area: w; font-size: 11.5px; color: var(--ink-3); }
+.alt2 .pick .pk-add { grid-area: a; display: inline-flex; align-items: center; gap: 3px; font-size: 12.5px; font-weight: 800; color: var(--green); }
+.alt2 .pick .pk-add .i { width: 14px; height: 14px; }
+.alt2 .pick.no { cursor: not-allowed; background: rgba(31, 42, 36, .03); border-style: dashed; color: var(--ink-3); }
+.alt2 .pick.no .pk-meta { color: var(--ink-3); }
+.alt2 .pick.no .pk-where { color: var(--warn); font-weight: 700; }
+.alt2 .err:empty { display: none; }
+@media (max-width: 1180px) { .alt-forms.alt2 form.alt-new[data-form] { grid-template-columns: minmax(0, 1fr) 112px 56px; } .alt-forms.alt2 form.alt-new[data-form] .tm-wrap { grid-column: 1 / span 2; } .alt-forms.alt2 form.alt-new[data-form] .btn { grid-column: 3; } }
+@media (max-width: 560px) {
+  .alt2 .alt-tabs { order: 3; width: 100%; } .alt2 .alt-tab { flex: 1; padding: 6px 6px; font-size: 12.5px; }
+  .alt-forms.alt2 form.alt-new[data-form] { grid-template-columns: minmax(0, 1fr) 64px; } .alt-forms.alt2 form.alt-new[data-form] .grow { grid-column: 1 / -1; }
+  .alt-forms.alt2 form.alt-new[data-form] .tm-wrap { grid-column: 1; } .alt-forms.alt2 form.alt-new[data-form] .btn { grid-column: 2; }
+  .alt2 .pick-list { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 560px) { .alt2 .alt-tab { white-space: nowrap; } .alt2 .alt-tab .cnt { display: none; } }
+/* 새 과목 입력 2차 (12-11): 칸마다 이름표(필수/선택), [N순위로 추가] 큰 버튼 */
+.alt-forms.alt2 form.alt-new[data-form] { display: grid; grid-template-columns: minmax(0, 1.3fr) 64px minmax(0, .9fr) minmax(150px, 1fr) auto; grid-template-areas: "name cr sec tm go" "err err err err err"; gap: 4px 10px; align-items: end; }
+.alt2 .fld { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.alt2 .fld input { width: 100%; }
+.alt2 .fld .tm-wrap { width: 100%; }
+.alt2 .fl { font-size: 12px; font-weight: 700; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.alt2 .fl i { font-style: normal; font-size: 10.5px; font-weight: 800; color: var(--orange); margin-left: 2px; }
+.alt2 .fl em { font-style: normal; font-size: 11px; font-weight: 600; color: var(--ink-3); margin-left: 2px; }
+.alt-forms.alt2 form.alt-new .f-name { grid-area: name; } .alt-forms.alt2 form.alt-new .f-cr { grid-area: cr; } .alt-forms.alt2 form.alt-new .f-sec { grid-area: sec; } .alt-forms.alt2 form.alt-new .f-tm { grid-area: tm; }
+.alt-forms.alt2 form.alt-new[data-form] .alt-submit { grid-area: go; display: inline-flex; align-items: center; gap: 5px; height: 36px; padding: 0 14px; white-space: nowrap; }
+.alt-forms.alt2 form.alt-new[data-form] .alt-submit .i { width: 15px; height: 15px; }
+.alt-forms.alt2 form.alt-new[data-form] .err { grid-area: err; }
+.alt2 .fld input:focus { border-color: var(--green); }
+@media (max-width: 1280px) {
+  .alt-forms.alt2 form.alt-new[data-form] { grid-template-columns: minmax(0, 1fr) 64px minmax(0, .8fr); grid-template-areas: "name cr sec" "tm tm go" "err err err"; }
+  .alt-forms.alt2 form.alt-new[data-form] .alt-submit { justify-self: stretch; justify-content: center; }
+}
+@media (max-width: 560px) {
+  .alt-forms.alt2 form.alt-new[data-form] { grid-template-columns: minmax(0, 1fr) 64px; grid-template-areas: "name name" "sec cr" "tm tm" "go go" "err err"; }
+  .alt2 .fl em { display: none; }
+}

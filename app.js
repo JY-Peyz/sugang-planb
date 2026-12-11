@@ -401,6 +401,7 @@ function refocus(key, msg) {                   // 오류가 난 입력칸에 커
   if (el) { el.focus(); el.select(); }
 }
 function clearErr(key) { delete ui.errors[key]; }
+const altFormShown = (sid) => ui.addOpen === sid || !!ui.errors['altNew-' + sid] || !!ui.errors['altOld-' + sid];
 
 const keepVals = (key, f) => [key, f.elements.cname.value, f.elements.ccredits.value, f.elements.ctime.value, f.elements.csec ? f.elements.csec.value : ''];
 
@@ -474,7 +475,7 @@ const actions = {
       const credits = parseCredits(form.elements.ccredits.value);
       const times = parseTimes(form.elements.ctime.value);                      // [REQ-12][E-14]
       const dup = nameTaken(name, sec);
-      if (dup) throw new InputError(dupMsg(sec, " 같은 강좌라면 '이미 넣은 과목'에서 고르세요.", dup, times)); // [E-04]
+      if (dup) throw new InputError(dupMsg(sec, (ALT2 ? " 같은 강좌라면 '이미 넣은 과목에서 고르기'를 누르세요." : " 같은 강좌라면 '이미 넣은 과목'에서 고르세요."), dup, times)); // [E-04]
       const c = { id: uid('c'), name, sec, credits, times };
       S.courses.push(c);
       slotById(sid).alts.push(c.id);
@@ -490,7 +491,16 @@ const actions = {
     }
   },
 
-  // [REQ-02][ADJ-1] 대안 추가 (기존 과목)
+  // [REQ-02][ADJ-1] 대안 추가 (기존 과목) — 새 입력줄: 과목 단추를 눌러 바로 추가
+  pickAlt(btn) { actions.addAltExisting({ dataset: { slot: btn.dataset.slot }, elements: { course: { value: btn.dataset.course } } }); },
+  altMode(btn) {
+    ui.altMode = btn.dataset.mode;
+    Object.keys(ui.errors).forEach((k) => { if (/^alt(New|Old)-/.test(k)) delete ui.errors[k]; });
+    render();
+    const sid = btn.dataset.slot;
+    const el = ui.altMode === 'new' ? $(`form[data-key="altNew-${sid}"]`)?.elements.cname : $(`.alt-forms .pick:not([disabled])`);
+    if (el) el.focus();
+  },
   addAltExisting(form) {
     const sid = form.dataset.slot;
     const key = 'altOld-' + sid;
@@ -653,7 +663,12 @@ const actions = {
   },
 
   toggleAdd(btn) {                                   // 칸의 '대안 추가' 입력줄 펼치기/접기
-    ui.addOpen = ui.addOpen === btn.dataset.slot ? null : btn.dataset.slot;
+    const sid = btn.dataset.slot;
+    const shown = altFormShown(sid);
+    // 오류 문구가 남아 있으면 입력줄이 계속 열려 있어 [닫기]가 듣지 않았다(FIX-8) → 접거나 다른 칸을 열 때 대안 입력줄 오류를 모두 지운다
+    Object.keys(ui.errors).forEach((k) => { if (/^alt(New|Old)-/.test(k)) delete ui.errors[k]; });
+    ui.addOpen = shown ? null : sid;
+    ui.altMode = 'new';
     render();
     const f = ui.addOpen && $(`form[data-key="altNew-${ui.addOpen}"]`);
     if (f) f.elements.cname.focus();
@@ -705,7 +720,8 @@ function resetAll() {
  * ?motion=0 이거나 운영체제에서 '움직임 줄이기'를 켜면 움직이지 않는다. ?bal=0 = 예전 칸 배치 */
 const QS = new URLSearchParams(location.search);
 const BAL = QS.get('bal') !== '0';
-const BK2 = QS.get('bk') !== '0';                  // ② 두 열 배치 (왼쪽 학점·겹침·예비함, 오른쪽 시간표). ?bk=0 = 예전 세로 쌓기
+const BK2 = QS.get('bk') !== '0';
+const ALT2 = QS.get('alt') !== '0';               // 대안 입력줄: '새 과목 입력 / 이미 넣은 과목에서 고르기' 두 탭 + 눌러서 바로 추가. ?alt=0 = 예전 두 줄 폼                  // ② 두 열 배치 (왼쪽 학점·겹침·예비함, 오른쪽 시간표). ?bk=0 = 예전 세로 쌓기
 const COLS = 3;
 const motion = {
   lastTab: null,
@@ -918,6 +934,45 @@ function balRoute(cards, add, arrow) {
   }).join('');
 }
 
+/* 대안 입력줄 (12-11 ALT2) [REQ-01][REQ-02][ADJ-1][REQ-19] */
+function altWhy(s, cid) {                             // 넣을 수 없는 까닭 (E-05·E-06을 미리 보여 준다)
+  if (slotCourses(s).includes(cid)) return '이미 이 칸에 있음';
+  if (usage(cid).some((u) => u.rank === 1)) return '다른 칸의 1순위라 넣을 수 없음';
+  return '';
+}
+function altPanel(s, idx) {
+  const mode = ui.altMode === 'pick' ? 'pick' : 'new';
+  const next = slotCourses(s).length + 1;
+  const list = S.courses.filter((c) => c.id !== s.primary).map((c) => ({ c, why: altWhy(s, c.id) }));
+  list.sort((a, b) => (a.why ? 1 : 0) - (b.why ? 1 : 0));
+  const okN = list.filter((x) => !x.why).length;
+  const tab = (m, label, extra = '') => `<button type="button" role="tab" class="alt-tab${mode === m ? ' on' : ''}" aria-selected="${mode === m}" data-act="altMode" data-mode="${m}" data-slot="${s.id}">${label}${extra}</button>`;
+  const body = mode === 'new'
+    ? `<form class="alt-new" data-form="addAltNew" data-key="altNew-${s.id}" data-slot="${s.id}" autocomplete="off">
+          <div class="fld f-name"><span class="fl">과목명 <i>필수</i></span><input type="text" name="cname" maxlength="40" placeholder="예: 글쓰기의 기초" aria-label="대안 과목명"></div>
+          <div class="fld f-cr"><span class="fl">학점 <i>필수</i></span><input class="cr" type="text" name="ccredits" inputmode="numeric" placeholder="1~6" aria-label="대안 학점"></div>
+          <div class="fld f-sec"><span class="fl">분반·교수 <em>선택</em></span><input class="sec" type="text" name="csec" maxlength="20" placeholder="예: 01 김교수" aria-label="대안 분반·교수 (선택)"></div>
+          <div class="fld f-tm"><span class="fl">요일·교시 <em>선택 · ▦로 고르기</em></span>${tmField('tm-wrap', '', '예: 화5-6', '대안 요일·교시 (선택)')}</div>
+          <button class="btn btn-primary alt-submit">${ic('plus')}${next}순위로 추가</button>
+          ${errHtml('altNew-' + s.id)}
+        </form>`
+    : `<div class="pick-list" role="list">${list.length ? list.map(({ c, why }) => `<button type="button" role="listitem" class="pick${why ? ' no' : ''}" data-act="pickAlt" data-slot="${s.id}" data-course="${c.id}" ${why ? 'disabled' : ''}>
+            <span class="pk-name">${nmH(c.id)}</span>
+            <span class="pk-meta">${cr(c.id)}학점${timesOf(c.id).length ? ' · ' + esc(fmtTimes(timesOf(c.id))) : ''}</span>
+            <span class="pk-where">${why ? esc(why) : esc(usageText(c.id))}</span>
+            ${why ? '' : `<span class="pk-add">${ic('plus')}추가</span>`}
+          </button>`).join('') : '<p class="muted small">고를 수 있는 과목이 없습니다. 새 과목 입력을 쓰세요.</p>'}</div>
+        ${errHtml('altOld-' + s.id)}`;
+  return `<div class="alt-forms alt2">
+      <div class="alt-head">
+        <span class="alt-title">칸 ${String(idx + 1).padStart(2, '0')}에 대안 추가 <span class="muted">· ${next}순위로 들어갑니다</span></span>
+        <span class="alt-tabs" role="tablist">${tab('new', '새 과목 입력')}${tab('pick', '이미 넣은 과목에서 고르기', ` <span class="cnt">${okN}</span>`)}</span>
+        <button type="button" class="btn btn-ghost btn-sm alt-close" data-act="toggleAdd" data-slot="${s.id}">${ic('x')}닫기</button>
+      </div>
+      ${body}
+    </div>`;
+}
+
 /* ① 계획 [REQ-01][REQ-02][REQ-03] */
 function viewPlan() {
   if (!S.slots.length) {
@@ -931,7 +986,7 @@ function viewPlan() {
     const cards = [courseRow(s, s.primary, 1), ...s.alts.map((a, i) => courseRow(s, a, i + 2, i))];
     const range = slotCourses(s).map(cr);
     const lo = Math.min(...range); const hi = Math.max(...range);
-    const open = ui.addOpen === s.id || !!ui.errors['altNew-' + s.id] || !!ui.errors['altOld-' + s.id];
+    const open = altFormShown(s.id);
     const n = S.slots.length;
     return `<section class="slot" aria-label="칸 ${idx + 1}" data-slot="${s.id}">
       <div class="slot-side" data-drag="slot">
@@ -945,7 +1000,8 @@ function viewPlan() {
       </div>
       <div class="route">${BAL ? balRoute(cards, addBtn(s, open), arrow) : cards.join(arrow) + addBtn(s, open)}
       </div>
-      ${open ? `<div class="alt-forms">
+      ${open && ALT2 ? altPanel(s, idx) : ''}
+      ${open && !ALT2 ? `<div class="alt-forms">
         <form class="form-row" data-form="addAltNew" data-key="altNew-${s.id}" data-slot="${s.id}" autocomplete="off">
           <span class="lbl">새 과목</span>
           <input class="grow" type="text" name="cname" maxlength="40" placeholder="대안 과목명" aria-label="대안 과목명">
