@@ -21,7 +21,7 @@
 |---|---|---|---|
 | 날짜·시각 | 2026-12-11 (4.1 → CHG-3 반영 뒤 이어서) |  |  |
 | 브라우저 (이름·버전) |  |  |  |
-| 주소 | 로컬 (`index.html`) | 로컬 (`index.html`) | GitHub Pages URL: |
+| 주소 | 로컬 (`index.html`) | 로컬 (`index.html`) | GitHub Pages URL: https://jy-peyz.github.io/sugang-planb/ |
 | 화면 크기 |  |  |  |
 
 ## 3. 시험 데이터
@@ -303,7 +303,11 @@ ADJ-9는 요구사항이 아니라 화면 안내(ADJ-6 보완)이므로 5장의 
 
 ## 8. 배포 URL 시험 (T18)
 
-GitHub Pages 주소에서 ①~④ 흐름을 처음부터 끝까지 다시 진행한다. 로컬에서 충족한 것이 배포본에서도 같은지 확인하는 시험이다.
+GitHub Pages 주소에서 ①~④ 흐름을 처음부터 끝까지 다시 진행한다.
+
+- 저장소: https://github.com/JY-Peyz/sugang-planb
+- 배포 주소: https://jy-peyz.github.io/sugang-planb/ (main 브랜치 / root, 2026-12-11 배포)
+ 로컬에서 충족한 것이 배포본에서도 같은지 확인하는 시험이다.
 
 | 시험 ID | 직접 수행한 조작 | 기대 결과 | 실제 결과 | 판정 |
 |---|---|---|---|---|
