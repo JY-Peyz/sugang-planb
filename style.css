@@ -610,3 +610,84 @@ form[data-form] { position: relative; }
   .alt-forms.alt2 form.alt-new[data-form] { grid-template-columns: minmax(0, 1fr) 64px; grid-template-areas: "name name" "sec cr" "tm tm" "go go" "err err"; }
   .alt2 .fl em { display: none; }
 }
+/* 읽기 조정 UX2 (12-11 시험 뒤) */
+html.ux2 { --ink-3: #737c75; }                    /* 흐린 글씨 대비 올림 (#969f99 → 크림 바탕에서 약 4:1) */
+.now .what.ux2 { display: grid; gap: 2px; align-content: center; }
+.now .what.ux2 b { font-size: 17px; line-height: 1.25; word-break: keep-all; }
+.now .what.ux2 .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; font-size: 13px; color: var(--ink-2); }
+.now .what.ux2 .meta > span { white-space: nowrap; }
+.now .what.ux2 .meta .sep { font-style: normal; color: var(--ink-3); white-space: pre; }
+.now .what.ux2 .meta .pre-sep { display: none; }       /* 글자 내용은 예전과 같게 두고(화면 읽기·점검용) 상태는 알약으로 보인다 */
+.now .what.ux2 .pre-st { margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: #fff; border: 1px solid var(--line-2); font-size: 12px; font-weight: 700; color: var(--ink-2); }
+
+/* ══ 배치 정돈 LAY2 (12-11 시험 뒤) ?lay=0 = 예전 ══ */
+/* 1. 제목은 스크롤 밖 · 첫 카드와 학점 현황의 위 끝을 같은 선에 */
+html.lay2 .layout { grid-template-areas: "hero ." "main panel"; grid-template-rows: auto minmax(0, 1fr); row-gap: 0; }
+html.lay2 #heroBox { grid-area: hero; min-width: 0; }
+html.lay2 #main { grid-area: main; }
+html.lay2 .panel { grid-area: panel; }
+html.lay2 .hero { margin-bottom: 12px; }
+@media (max-width: 980px) {
+  html.lay2 .layout { grid-template-areas: "panel" "hero" "main"; grid-template-rows: auto; row-gap: 16px; }
+  html.lay2 .hero { margin-bottom: 0; }
+}
+
+/* 2. 두 열 화면(② · ④)은 왼쪽과 시간표 카드의 아래 끝을 맞춘다 */
+html.lay2 .day-wrap, html.lay2 .bk2 { align-items: stretch; }
+html.lay2 .day-wrap .tt-card, html.lay2 .bk2 .bk-tt { display: flex; flex-direction: column; position: static; contain: size; min-height: 450px; }  /* 높이는 왼쪽 열을 따른다 */
+html.lay2 .day-wrap .tt-card .tt, html.lay2 .bk2 .bk-tt .tt { flex: 1 1 0; min-height: 0; grid-auto-rows: minmax(30px, 1fr); max-height: 520px; }
+html.lay2 .bk2 .bk-tt .tt-legend { margin-top: auto; padding-top: 8px; }
+html.lay2 .bk-left > .card:last-child { flex: 1; }
+html.lay2 .bk-left { display: flex; flex-direction: column; }
+@media (max-width: 1180px) { html.lay2 .day-wrap .tt-card { contain: none; min-height: 0; } html.lay2 .day-wrap .tt-card .tt { flex: none; grid-auto-rows: 40px; } }
+@media (max-width: 980px) { html.lay2 .bk2 .bk-tt { contain: none; min-height: 0; } html.lay2 .bk2 .bk-tt .tt { flex: none; grid-auto-rows: 40px; } }
+
+/* 4. ④ 진행 막대에 이름표 */
+html.lay2 .prog2 { display: block; background: var(--card); border: 1.5px solid var(--line-2); border-radius: 12px; padding: 8px 12px 10px; margin-bottom: 10px; }
+html.lay2 .prog2 .pg-t { display: flex; align-items: baseline; gap: 10px; margin: 0 0 6px; font-size: 12.5px; color: var(--ink-2); }
+html.lay2 .prog2 .pg-t > b { font-size: 13px; color: var(--ink); }
+html.lay2 .prog2 .pg-t .num { color: var(--ink); }
+html.lay2 .prog2 ol { list-style: none; margin: 0; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
+html.lay2 .prog2 li { display: grid; gap: 4px; font-size: 12px; color: var(--ink-2); }
+html.lay2 .prog2 li i { display: block; height: 7px; border-radius: 99px; background: var(--line-2); }
+html.lay2 .prog2 li span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html.lay2 .prog2 li b { font-weight: 800; margin-left: 2px; }
+html.lay2 .prog2 .pg-pre b, html.lay2 .prog2 .pg-success b { color: var(--green); }
+html.lay2 .prog2 .pg-active b { color: var(--caution); }
+html.lay2 .prog2 .pg-none b { color: var(--warn); }
+
+/* 5. ④ 줄 카드: 되돌리기 없는 줄은 오른쪽 빈 칸 없이 넓게 · 순서 목록은 세 칸으로 줄 맞춤 */
+html.lay2 .brow:has(> .b-noundo) { grid-template-columns: 84px minmax(0, 1fr); }
+html.lay2 .brow > .b-noundo { display: none; }
+html.lay2 .brow { align-items: start; }
+html.lay2 .brow > .b-side, html.lay2 .brow > .b-undo { align-self: center; }
+html.lay2 .b-undo { gap: 4px; }
+html.lay2 .seq { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 3px 12px; margin-top: 8px; padding-top: 7px; border-top: 1px dashed var(--line-2); }
+html.lay2 .seq li { display: contents; }
+html.lay2 .seq li > span { padding: 1px 0; }
+html.lay2 .lg.prim { background: var(--green-soft); border: 1.5px solid var(--green); }
+/* ② 는 한 화면에 맞춘다: 두 열이 화면 아래 끝까지 같은 높이, 예비함 목록이 길면 그 카드 안에서만 스크롤 */
+@media (min-width: 981px) and (min-height: 600px) {
+  html.lay2 .bk2 { height: 100%; min-height: 470px; }
+  html.lay2 .bk-left { min-height: 0; }
+  html.lay2 .bk-left > .card:last-child { min-height: 140px; overflow-y: auto; scrollbar-gutter: stable; }
+  html.lay2 .bk2 .bk-tt { min-height: 0; }
+  html.lay2 .bk2 .bk-tt .tt { grid-auto-rows: minmax(26px, 1fr); max-height: none; }
+}
+/* 학점 현황도 화면 아래 끝까지 · [다음 단계] 버튼은 맨 아래에 고정 · ④ 시간표도 아래 끝까지 */
+@media (min-width: 981px) and (min-height: 600px) {
+  html.lay2 .panel { align-self: stretch; display: flex; flex-direction: column; }
+  html.lay2 .summary { flex: 1; display: flex; flex-direction: column; }
+  html.lay2 .summary .btn-next { margin-top: auto; }
+  html.lay2 .summary .facts { margin-bottom: 14px; }
+  html.lay2 .day-wrap { min-height: 100%; }
+  html.lay2 .day-wrap .tt-card .tt { max-height: none; }
+}
+html.lay2 .add-bar { background: var(--card); border: 1.5px solid var(--line-2); border-radius: 14px; padding: 10px 12px; margin-bottom: 10px; box-shadow: var(--lift); }
+html.lay2 .add-bar .add-form, html.lay2 .add-bar form { margin: 0; }
+html.lay2 .add-bar { display: flex; align-items: center; gap: 14px; }
+html.lay2 .add-bar .ab-l { margin: 0; flex: none; width: 84px; display: grid; gap: 1px; font-size: 12px; color: var(--ink-3); line-height: 1.3; }
+html.lay2 .add-bar .ab-l b { font-size: 13px; color: var(--orange); font-weight: 800; }
+html.lay2 .add-bar .add-slot { flex: 1 1 auto; }
+@media (max-width: 560px) { html.lay2 .add-bar { flex-direction: column; align-items: stretch; gap: 6px; } html.lay2 .add-bar .ab-l { width: auto; display: flex; gap: 8px; } }
+@media (min-width: 981px) and (min-height: 600px) { html.lay2 .panel { margin-bottom: 12px; } }   /* 본문 아래 여백(12px)과 같은 선에서 끝나게 */

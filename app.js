@@ -28,6 +28,7 @@ const HINT = {                                       // [ADJ-6] 화면 첫 줄 �
   day: '위에서부터 신청하세요. 결과를 누르면 다음에 할 일이 바로 보입니다.',
 };
 const ICON = {                                       // 선 아이콘 (화면 표시용)
+  undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
   up: '<path d="M12 19V5M5 12l7-7 7 7"/>',
   down: '<path d="M12 5v14M19 12l-7 7-7-7"/>',
   left: '<path d="M19 12H5M12 19l-7-7 7-7"/>',
@@ -721,7 +722,11 @@ function resetAll() {
 const QS = new URLSearchParams(location.search);
 const BAL = QS.get('bal') !== '0';
 const BK2 = QS.get('bk') !== '0';
-const ALT2 = QS.get('alt') !== '0';               // 대안 입력줄: '새 과목 입력 / 이미 넣은 과목에서 고르기' 두 탭 + 눌러서 바로 추가. ?alt=0 = 예전 두 줄 폼                  // ② 두 열 배치 (왼쪽 학점·겹침·예비함, 오른쪽 시간표). ?bk=0 = 예전 세로 쌓기
+const ALT2 = QS.get('alt') !== '0';
+const UX2 = QS.get('ux') !== '0';                 // 읽기 조정 (12-11 시험 뒤): 학점 현황 이름, ④ 지금 신청 줄 나눔, 흐린 글씨 대비. ?ux=0 = 예전               // 대안 입력줄: '새 과목 입력 / 이미 넣은 과목에서 고르기' 두 탭 + 눌러서 바로 추가. ?alt=0 = 예전 두 줄 폼                  // ② 두 열 배치 (왼쪽 학점·겹침·예비함, 오른쪽 시간표). ?bk=0 = 예전 세로 쌓기
+document.documentElement.classList.toggle('ux2', UX2);
+const LAY2 = QS.get('lay') !== '0';               // 배치 정돈 (12-11 시험 뒤): 제목 고정·카드 위 끝 맞춤·같은 높이·진행 막대 이름표·대안 자리. ?lay=0 = 예전
+document.documentElement.classList.toggle('lay2', LAY2);
 const COLS = 3;
 const motion = {
   lastTab: null,
@@ -781,10 +786,14 @@ function render(keep) {
   const main = $('#main');
   const n = TABS.findIndex(([k]) => k === tab) + 1;
   const title = esc(TITLE[tab]).replace(/\[(.+?)\]/, '<em>$1</em>');
-  const side = tab === 'plan' ? addSlotForm() : '';   // ① 은 제목 오른쪽에 '새 칸' 입력
-  main.innerHTML = `<div class="hero"><div class="hero-txt"><p class="step-no">STEP 0${n}</p><h2>${title}</h2><p class="hint">${esc(HINT[tab])}</p></div>${side}</div>` + ({
-    plan: viewPlan, basket: viewBasket, pre: viewPre, day: viewDay,
-  }[tab])();
+  const side = tab === 'plan' && !LAY2 ? addSlotForm() : '';   // ① 은 제목 오른쪽에 '새 칸' 입력 (LAY2 는 본문 첫 줄)
+  const heroHtml = `<div class="hero"><div class="hero-txt"><p class="step-no">STEP 0${n}</p><h2>${title}</h2><p class="hint">${esc(HINT[tab])}</p></div>${side}</div>`;
+  const body = (tab === 'plan' && LAY2 ? `<div class="add-bar"><p class="ab-l"><b>새 칸 만들기</b><span>1순위 과목 입력</span></p>${addSlotForm()}</div>` : '') + ({ plan: viewPlan, basket: viewBasket, pre: viewPre, day: viewDay }[tab])();
+  if (LAY2) {                                         // 제목은 본문 스크롤 밖에 두고, 첫 카드와 학점 현황의 위 끝을 맞춘다
+    let hb = $('#heroBox');
+    if (!hb) { hb = document.createElement('div'); hb.id = 'heroBox'; main.parentNode.insertBefore(hb, main); }
+    hb.innerHTML = heroHtml; main.innerHTML = body;
+  } else main.innerHTML = heroHtml + body;
   if (motion.lastTab !== null) {                     // 처음 그릴 때는 움직이지 않는다
     if (before) flipPlay(before); else anim(main, [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], 260);
     numPlay(nums);
@@ -823,7 +832,7 @@ function renderSummary() {                            // 오른쪽 '학점 현�
   const next = TABS[i + 1];
   $('#summary').innerHTML = `
     <div class="stat hl ${v.kind === 'over' ? 'over' : ''}"><span>계획 학점</span><b><span class="num">${plan}</span>학점</b></div>
-    <div class="stat"><span>대안 적용 시</span><b><span class="num">${lo === hi ? lo : `${lo}–${hi}`}</span>학점</b></div>
+    <div class="stat"${UX2 ? ' title="칸마다 1순위 대신 대안이 신청될 때 나올 수 있는 학점 범위 (가장 적을 때 ~ 가장 많을 때)"' : ''}><span>${UX2 ? '대안으로 바뀌면' : '대안 적용 시'}</span><b><span class="num">${lo === hi ? lo : `${lo}–${hi}`}</span>학점</b></div>
     <div class="stat"><span>확정 학점</span><b><span class="num">${done}</span>학점</b></div>
     <div class="verdict ${v.kind}">${ic(vIcon)}<span>${esc(vText)}</span></div>
     <div class="facts">
@@ -1124,7 +1133,7 @@ function viewBasket() {
         </section>
         ${basketCard}
       </div>
-      <section class="card bk-tt"><h3>1순위 시간표 <span class="muted small">모든 1순위가 성공했을 때</span></h3>${ttHtml}</section>
+      <section class="card bk-tt"><h3>1순위 시간표 <span class="muted small">모든 1순위가 성공했을 때</span></h3>${ttHtml}${LAY2 ? '<p class="tt-legend"><span class="lg prim"></span>1순위 과목 <span class="lg clash"></span>시간 겹침</p>' : ''}</section>
     </div>`;
   }
   return `${credCard}
@@ -1166,11 +1175,11 @@ function viewDay() {
   const skipText = (x) => (x.skip === 'clash' ? `${esc(nm(x.clashWith))}${josa(nm(x.clashWith), '과', '와')} 시간 겹침, 건너뜀` : SKIP[x.skip]);
   const cards = board.map((b) => {
     const side = (tag) => `<div class="b-side"><span class="slot-no">칸 ${String(b.idx + 1).padStart(2, '0')}</span>${tag}</div>`;
-    const undo = b.canUndo ? `<button type="button" class="btn btn-sm btn-ghost b-undo" data-act="undo" data-slot="${b.slot.id}">되돌리기</button>` : '<span></span>';
+    const undo = b.canUndo ? `<button type="button" class="btn btn-sm btn-ghost b-undo" data-act="undo" data-slot="${b.slot.id}">${LAY2 ? ic('undo') : ''}되돌리기</button>` : '<span class="b-noundo"></span>';
     const from = `<span class="b-from">1순위 ${esc(nm(b.slot.primary))}</span>`;
     if (b.state === 'pre') {
       return `<section class="brow is-done" aria-label="칸 ${b.idx + 1}">${side('<span class="tag done">확정</span>')}
-        <div class="result-line"><b>${nmH(b.course)}</b> ${b.credits}학점 · 사전수강신청에서 확정 ${b.course === b.slot.primary ? '' : from}</div><span></span></section>`;
+        <div class="result-line"><b>${nmH(b.course)}</b> ${b.credits}학점 · 사전수강신청에서 확정 ${b.course === b.slot.primary ? '' : from}</div><span class="b-noundo"></span></section>`;
     }
     if (b.state === 'success') {
       const d = b.credits - cr(b.slot.primary);
@@ -1193,14 +1202,19 @@ function viewDay() {
     const warns = b.warns.length ? `<ul class="warns">${b.warns.map((w) => `<li>${ic('alert')}<span>${esc(w)}</span></li>`).join('')}</ul>` : '';
     return `<section class="brow is-active${b.order === 1 ? ' is-first' : ''}" aria-label="칸 ${b.idx + 1}">${side(`<span class="tag active">${b.order === 1 ? '먼저 신청' : `${b.order}번째 신청`}</span>`)}
       <div>
-        <div class="now"><span class="what"><span class="now-lbl">지금 신청</span><b>${nmH(b.cur.c)}</b> ${cr(b.cur.c)}학점${tm ? ' · ' + esc(tm) : ''} · ${esc(preInfo(b.cur.c))}</span>
+        <div class="now">${UX2
+          ? `<span class="what ux2"><span class="now-lbl">지금 신청</span> <b>${nmH(b.cur.c)}</b> <span class="meta"><span>${cr(b.cur.c)}학점</span>${tm ? `<i class="sep"> · </i><span>${esc(tm)}</span>` : ''}<i class="sep pre-sep"> · </i><span class="pre-st">${esc(preInfo(b.cur.c))}</span></span></span>`
+          : `<span class="what"><span class="now-lbl">지금 신청</span><b>${nmH(b.cur.c)}</b> ${cr(b.cur.c)}학점${tm ? ' · ' + esc(tm) : ''} · ${esc(preInfo(b.cur.c))}</span>`}
           <span class="acts">
             <button type="button" class="btn btn-ok" data-act="check" data-result="success" data-slot="${b.slot.id}" data-course="${b.cur.c}">${ic('check')}성공</button>
             <button type="button" class="btn btn-fail" data-act="check" data-result="fail" data-slot="${b.slot.id}" data-course="${b.cur.c}">${ic('x')}실패</button>
           </span></div>${warns}${seq}
       </div>${undo}</section>`;
   }).join('');
-  const prog = board.map((b) => `<i class="p-${b.state}" title="칸 ${b.idx + 1}"></i>`).join('');
+  const PST = { pre: '사전 확정', success: '성공', active: '신청할 차례', none: '대안 없음' };
+  const prog = LAY2
+    ? `<p class="pg-t"><b>진행 상황</b><span>${board.length}칸 중 <b class="num">${board.filter((b) => b.state !== 'active').length}</b>칸 끝 · 칸마다 색이 결과를 보여 줍니다</span></p><ol>${board.map((b) => `<li class="pg-${b.state}"><i class="p-${b.state}"></i><span>칸 ${String(b.idx + 1).padStart(2, '0')} <b>${PST[b.state]}</b></span></li>`).join('')}</ol>`
+    : board.map((b) => `<i class="p-${b.state}" title="칸 ${b.idx + 1}"></i>`).join('');
   const finished = board.every((b) => b.state !== 'active');
   let endLine = '';
   if (finished) {                                     // 설계 3장 흐름의 '최종 확정 학점 확인'
@@ -1221,7 +1235,7 @@ function viewDay() {
       ${ttGrid(blocks, '예상 시간표')}
       <p class="tt-legend"><span class="lg fixed"></span>확정·성공${finished ? '' : ' <span class="lg now"></span>지금 신청 <span class="lg clash"></span>겹침'}</p>
     </aside>`;
-  return `<div class="day-wrap"><div class="day-main"><div class="prog" aria-hidden="true">${prog}</div>
+  return `<div class="day-wrap"><div class="day-main"><div class="prog${LAY2 ? ' prog2' : ''}"${LAY2 ? '' : ' aria-hidden="true"'}>${prog}</div>
     ${endLine}<div class="board">${cards}</div></div>${tt}</div>`;
 }
 
